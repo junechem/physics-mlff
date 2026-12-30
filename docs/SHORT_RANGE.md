@@ -102,3 +102,37 @@ reproduce their forces.
   methanol this could not be checked, because all its clusters are inside external charges.
 - Next test: train on forces computed with diffuse functions instead of our clusters, and see whether the
   liquids change.
+
+## One output head or two
+
+SPICE and our vacuum clusters are at different levels of theory. Two networks were trained on the same batches with the
+same seed for 10,000 steps: one with a single output, one with a separate output (head) for the clusters. In MD only
+the main head (SPICE and CCSD(T)) would be used. **These are short trainings:** SPICE force errors are still far above
+those of the released model, so only the comparison between columns is meaningful.
+
+    scripts/train_combined.py OUT ... --steps 10000 [--one-head]
+    scripts/evaluate.py ... [--cluster-head]
+
+| Errors, meV/A | One head | Two heads: main | Two heads: cluster | Released model |
+|---|---|---|---|---|
+| Vacuum clusters, test: atoms / whole molecules | 29.7 / 15.2 | 48.5 / 18.7 | 27.8 / 15.2 | 55.1 / 24.4 |
+| Vacuum clusters, two molecules left out: same | 33.6 / 15.2 | 45.9 / 18.2 | 30.1 / 15.2 | 46.5 / 25.8 |
+| SPICE dimers: same | 56.4 / 43.3 | 53.1 / 38.5 | 61.4 / 44.3 | 16.9 / 26.8 |
+| SPICE dimers of our molecules: same | 46.6 / 21.2 | 43.4 / 18.7 | 58.2 / 24.3 | 11.1 / 17.7 |
+| SPICE single molecules: atoms | 75.3 | 72.2 | 81.1 | 50.7 |
+
+- **Two heads are only slightly better at their own data:** the main head by 4 to 12 % on SPICE, the cluster head by 6
+  to 10 % on cluster forces and not at all on the net forces between molecules.
+- **The head used in MD loses the clusters:** its net forces on cluster molecules are about 20 % worse than with one head.
+  The cluster labels contain basis set superposition error, so part of that difference may be an error of the labels.
+- **Decision: one head.** Two are not clearly better, and with two heads the cluster data hardly reach the MD model.
+  No liquids were simulated with either network.
+
+## The released model on the same three liquids
+
+MACELES-OFF without any training of ours, one run per liquid of at most 20 ps, same procedure as above. Rough numbers.
+
+| | Benzene | Butyl acetate | Methanol |
+|---|---|---|---|
+| Density, g/mL | 0.914 (+5 %) | 0.911 (+4 %) | 0.860 (+9 %) |
+| Hvap, kJ/mol | 27.7 (-18 %) | 36.8 (-16 %) | 37.2 (-1 %) |
