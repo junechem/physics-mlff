@@ -53,3 +53,8 @@ The environment is managed with [pixi](https://pixi.sh) and needs Linux with an 
     pixi run lint
 
 Reference data are not part of the repository; [docs/DATA.md](docs/DATA.md) says where each set comes from.
+
+## License
+
+The code is released under the [MIT License](LICENSE). Reference data and pretrained weights are not included and
+keep their own licences, listed in [docs/DATA.md](docs/DATA.md).
