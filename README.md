@@ -12,7 +12,8 @@ part of it is fitted to quantum-chemical data that isolates that part.
   pairs averages 1.08 of SAPT(DFT); pairs in contact are not described yet ([docs/CHARGES.md](docs/CHARGES.md)).
 
 - **Short-range network:** a first version, one for all molecules. Separated pairs agree with CCSD(T) within
-  6 %; hydrogen bonds are 8 to 17 % too strong ([docs/SHORT_RANGE.md](docs/SHORT_RANGE.md)).
+  6 %. Hydrogen bonds are 4 to 9 % too strong, after CCSD(T) dimers of other molecules were added to the training
+  ([docs/SHORT_RANGE.md](docs/SHORT_RANGE.md)).
 
 Molecular dynamics runs, but no liquid property has been established yet.
 

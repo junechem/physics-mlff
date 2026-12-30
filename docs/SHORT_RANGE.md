@@ -50,3 +50,26 @@ molecule. Toluene has only 8 contact dimers there and is left out.
   functions and without a counterpoise correction, which makes contacts too strong.
 - **SAPT(DFT) is not a good reference for contact pairs.** Against our own SAPT(DFT) dimers, the contact energies of
   this model look 6 to 33 % too strong (N-methylformamide 64 %), also where CCSD(T) shows no such error.
+
+## Adding CCSD(T) dimers to the training
+
+The same training with 12,000 additional dimers of DES370K (194 molecules), fitted to their CCSD(T) interaction
+energies. No dimer contains one of our 18 molecules, so the table below is again for molecules whose dimers the
+network has not seen. (Their liquid clusters are in the training, except those of methyl propanoate.)
+
+    scripts/import_des370k.py data/raw/DES370K.zip data/des370k_chno.npz
+    scripts/train_short_range.py OUT ... --ccsd-t data/des370k_chno.npz --epochs 40
+    scripts/check_dimers.py OUT/short_range.pt OUT/des370k.json --base MACELES-OFF_small.model
+
+| | Near | Contact | Error of single contact pairs (kcal/mol) |
+|---|---|---|---|
+| Acetone, butanone, methyl acetate, methyl propanoate, n-pentane | 0.98 to 1.05 | 0.98 to 1.03 | 0.07 to 0.17 (before: 0.12 to 0.20) |
+| Benzene | 0.99 | 0.88 | 0.17 (before: 0.21) |
+| Dimethylformamide | 1.01 | 1.02 | 0.17 (before: 0.27) |
+| 2-butanol, 2-propanol, methanol | 1.03 to 1.05 | 1.04 to 1.08 | 0.18 to 0.32 (before: 0.32 to 0.59) |
+| Acetic acid, N-methylformamide, N-methylacetamide | 1.06 to 1.10 | 1.04 to 1.09 | 0.27 to 0.53 (before: 0.51 to 0.81) |
+
+Hydrogen-bonded contacts are now 4 to 9 % too strong instead of 8 to 17 %. Separated pairs do not change. The net
+molecular force error on test clusters goes from 19.8 to 20.8 meV/A, and on the two left-out molecules from 12.7 to
+13.4. The remaining error is expected if the clusters themselves over-bind, because the network still has to
+reproduce their forces.

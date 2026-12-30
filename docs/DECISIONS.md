@@ -30,3 +30,4 @@
 | 26 | Charges and dipoles in a periodic box: reciprocal sum only, conducting boundary | charges smeared over 1 A make the sum converge without a real-space part |
 | 27 | Dispersion in a periodic box: r^-6 by Ewald sum, r^-8 beyond 10 A by its average | no assumption of a uniform liquid for the part that matters at a surface |
 | 28 | Contact energies are judged against CCSD(T) (DES370K), not against our SAPT(DFT) dimers | judged through the model, our SAPT(DFT) contact energies are weaker than CCSD(T) by 10 to 20 % for most molecules |
+| 29 | The short-range network is also trained on CCSD(T) dimer energies (DES370K), without our own molecules | halves the excess of hydrogen bonds on unseen molecules at almost no cost in cluster forces |
