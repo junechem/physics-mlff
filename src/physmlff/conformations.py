@@ -50,11 +50,20 @@ class Conformations:
     """Entries (one per molecule or dimer) with elements and bonds, each with any number of conformations.
 
     ``atom_start`` and ``bond_start`` are offsets of the entries into ``numbers`` and ``bonds``; bonds count
-    atoms from the start of their entry. ``entry`` and ``position_start`` belong to the conformations.
+    atoms from the start of their entry, and ``molecule`` numbers the molecules in it. ``entry`` and ``position_start`` belong to the conformations.
     """
 
     def __init__(
-        self, numbers, atom_start, bonds, bond_start, entry, position_start, positions, device="cpu"
+        self,
+        numbers,
+        atom_start,
+        bonds,
+        bond_start,
+        entry,
+        position_start,
+        positions,
+        molecule=None,
+        device="cpu",
     ):
         def index(a):
             return torch.as_tensor(np.asarray(a), device=device).long()
@@ -63,6 +72,7 @@ class Conformations:
         self.atom_start, self.bond_start = index(atom_start), index(bond_start)
         self.entry, self.position_start = index(entry), index(position_start)
         self.positions = torch.as_tensor(np.asarray(positions), device=device)
+        self.molecule = index(np.zeros(len(numbers)) if molecule is None else molecule)
 
     def __len__(self):
         return len(self.entry)
@@ -78,3 +88,11 @@ class Conformations:
         first = torch.cumsum(size, 0) - size
         bonds = self.bonds[bonds] + first[bond_owner][:, None]
         return self.positions[atoms], self.numbers[kinds], pairs_in_blocks(size), bonds, owner
+
+    def split_pairs(self, index, pairs):
+        """The pairs from ``batch`` in two groups: inside one molecule, and between two molecules."""
+        entry = self.entry[index]
+        kinds, _ = ragged(self.atom_start[entry], self.atom_start[entry + 1] - self.atom_start[entry])
+        molecule = self.molecule[kinds]
+        same = molecule[pairs[0]] == molecule[pairs[1]]
+        return (pairs[0][same], pairs[1][same]), (pairs[0][~same], pairs[1][~same])

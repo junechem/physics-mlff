@@ -20,3 +20,8 @@
 | 16 | The penalty on v pulls towards a fitted value per element, not towards 1 | the free atom is a poor guess for a bonded one; where data say nothing, the element's average is better |
 | 17 | Dimers above +5 kcal/mol in total are left out of the dispersion fit | they are not visited in a liquid |
 | 18 | The molecules of our own SAPT(DFT) set are held out of the Splinter fit | keeps that set an independent test |
+| 19 | Induced increments follow from the field of the neighbours (one compliance per bond), not from a network that sees the neighbours | the network gave a third of the separated induction energy and larger cluster dipole errors ([CHARGES.md](CHARGES.md)) |
+| 20 | Atomic dipoles are in the first version | without them separated benzene pairs get half of their induction energy |
+| 21 | Gas-phase and induced parts are fitted together, on total dipoles of single molecules and dimers | SPICE has no dipoles of the monomers at the dimer geometries, and the gas-phase error is as large as many induced dipoles |
+| 22 | Induction energies enter the fit only above 0.9 of the van der Waals contact distance | closer in they contain charge transfer, which is left to the short-range network |
+| 23 | External point charges act on the charges, bonds and atoms like neighbours that do not respond | makes the 393 clusters in external charges usable without new QM |

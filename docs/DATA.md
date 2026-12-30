@@ -16,7 +16,8 @@ water. OMol25 has solvent-only clusters cut from electrolyte simulations; how ma
 is not known yet.
 
 `scripts/import_spice.py` keeps the entries of SPICE 2 in which every molecule is neutral and made of H, C, N and O.
-It has only been tested on a made-up file so far.
+Of its 113,986 entries, 39,032 pass
+(780,000 conformations): 64,226 contain other elements, 10,698 a charged molecule, and in 30 the bonds are unclear.
 
 Splinter stores one XYZ file per dimer. Line 2 is comma-separated: title, total charge, charge of each monomer,
 then four groups of five energies in kcal/mol (total, electrostatics, exchange, induction, dispersion):
