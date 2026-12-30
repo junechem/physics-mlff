@@ -35,13 +35,14 @@ Liquids, relative to experiment:
 | | Benzene density | Benzene Hvap | Butyl acetate density | Butyl acetate Hvap |
 |---|---|---|---|---|
 | Published | +3.5 % | -23 % | +2 % | -18 % |
-| Fine-tuned, no dispersion | -5 % | -44 % | -3 % | -24 % |
+| Fine-tuned, no dispersion | -5 % | -44 % | 0 % | -23 % |
 | Fine-tuned, with dispersion | +7.5 % | +11 % | +12 % | +18 % |
 
 ## What it taught
 
 1. **Density alone misleads.** The published model's densities look good while about a fifth of the cohesive
-   energy is missing.
+   energy is missing. Butyl acetate without dispersion even matches the experimental density, with 23 % too
+   little heat of vaporization.
 2. **Explicit dispersion is necessary.** Without it the network cannot represent separated pairs, however it is
    trained.
 3. **It is not sufficient.** With it, both liquids are too dense and too strongly bound. These models reproduce
