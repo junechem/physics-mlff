@@ -29,4 +29,4 @@
 | 25 | Forces of molecules within 2.5 A of an external charge, and energies of clusters with such molecules, are not used | their net force errors stay above 100 meV/A; smeared charges cannot describe the contact |
 | 26 | Charges and dipoles in a periodic box: reciprocal sum only, conducting boundary | charges smeared over 1 A make the sum converge without a real-space part |
 | 27 | Dispersion in a periodic box: r^-6 by Ewald sum, r^-8 beyond 10 A by its average | no assumption of a uniform liquid for the part that matters at a surface |
-| 28 | Contact energies are judged against CCSD(T) (DES370K), not against our SAPT(DFT) dimers | the SAPT(DFT) set differs from CCSD(T) at contact by more than the model does |
+| 28 | Contact energies are judged against CCSD(T) (DES370K), not against our SAPT(DFT) dimers | judged through the model, our SAPT(DFT) contact energies are weaker than CCSD(T) by 10 to 20 % for most molecules |

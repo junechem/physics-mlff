@@ -5,8 +5,10 @@ its own liquid clusters (wB97M-V/def2-TZVP; 4 more for validation, 4 for testing
 simulations.
 
 **These are rough numbers.** Each is a single run of 10 to 20 ps in a small box, averaged after 5 ps, and some
-densities were still drifting. The experimental values used for comparison (benzene 0.874 g/mL and
-33.8 kJ/mol, butyl acetate 0.876 g/mL and 43.9 kJ/mol) still need to be checked against a primary source.
+densities were still drifting. The experimental values used for comparison
+are benzene 0.874 g/mL and 33.8 kJ/mol, butyl acetate 0.876 g/mL and 43.9 kJ/mol. The heats of vaporization agree with
+the averages of the [NIST WebBook](https://webbook.nist.gov) (33.9 +- 0.1 and 43 +- 4 kJ/mol); the densities still
+need to be checked against a primary source.
 
 ## Models
 
