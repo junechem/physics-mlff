@@ -3,8 +3,10 @@
 A machine-learned force field for molecular liquids in which the long-range physics is explicit, and each
 part of it is fitted to quantum-chemical data that isolates that part.
 
-**Status: early development.** The design, the reference-data import and the long-range energy terms (with
-tests) are in place. No model has been trained yet.
+**Status: early development.** The first part, dispersion, is trained. For each of 18 small molecules left out of the
+fit, its mean dispersion energy is within 7 % of SAPT(DFT), for separated and for contact pairs
+([docs/DISPERSION.md](docs/DISPERSION.md)). Charges and the short-range network come next. No liquid has been
+simulated with this model yet.
 
 ## Why
 
@@ -24,7 +26,7 @@ its heat of vaporization and essentially all of the binding between separated mo
 |---|---|---|
 | Coulomb | charges from one learned increment per bond, between molecules only | gas-phase dipoles and quadrupoles |
 | Polarization | an induced part of each increment, with a quadratic cost | dimer and cluster dipoles, SAPT induction |
-| Dispersion | damped C6 from one learned volume ratio per atom | SAPT dispersion energies |
+| Dispersion | damped C6 and C8 from one learned volume ratio per atom | SAPT dispersion energies |
 | Short range | equivariant message-passing network (MACE) | what remains of the DFT energies and forces |
 
 - **No atom types.** Charges and C6 coefficients are continuous functions of an atom's surroundings.
@@ -39,10 +41,11 @@ The full design, with its known limits, is in [docs/DESIGN.md](docs/DESIGN.md).
 | Path | Contents |
 |---|---|
 | `src/physmlff/terms.py` | Coulomb, polarization and dispersion energies in differentiable PyTorch |
+| `src/physmlff/volumes.py` | the network behind the dispersion term |
 | `src/physmlff/topology.py` | bonds and molecules from geometry |
-| `scripts/` | import of ORCA clusters and Psi4 SAPT(DFT) dimers, GPU job queue |
+| `scripts/` | import of reference data, training and calibration of the dispersion term, GPU job queue |
 | `tests/` | neutrality, limits, reference values, forces against finite differences |
-| `docs/` | [design](docs/DESIGN.md), [data](docs/DATA.md), [pilot study](docs/PILOT.md), [roadmap](docs/ROADMAP.md), [decisions](docs/DECISIONS.md) |
+| `docs/` | [design](docs/DESIGN.md), [data](docs/DATA.md), [dispersion results](docs/DISPERSION.md), [pilot study](docs/PILOT.md), [roadmap](docs/ROADMAP.md), [decisions](docs/DECISIONS.md) |
 
 ## Getting started
 

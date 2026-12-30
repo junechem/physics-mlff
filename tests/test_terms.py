@@ -56,8 +56,21 @@ def test_dispersion_long_range_limit_and_volume_scaling():
     x, pair = torch.tensor([[0.0, 0, 0], [40.0, 0, 0]]), (torch.tensor([0]), torch.tensor([1]))
     c6 = terms.free_atom([6])[0].item()
     for v in (1.0, 0.8):
-        e = terms.dispersion(x, [6, 6], torch.tensor([v, v]), pair).item()
+        e = terms.dispersion(x, [6, 6], torch.tensor([v, v]), pair, c8=0.0).item()
         assert e == pytest.approx(-c6 * v**2 / 40.0**6, rel=1e-5)
+
+
+def test_c8_part_follows_the_d3_recipe():
+    x, pair = torch.tensor([[0.0, 0, 0], [40.0, 0, 0]]), (torch.tensor([0]), torch.tensor([1]))
+    v, numbers = torch.ones(2), [6, 8]
+    with_c8, without = (terms.dispersion(x, numbers, v, pair, c8=k).item() for k in (1.0, 0.0))
+    _, _, root_q = terms.free_atom(numbers)
+    assert with_c8 / without - 1 == pytest.approx(3 * root_q.prod().item() / 40.0**2, rel=1e-4)
+
+
+def test_elements_without_parameters_are_refused():
+    with pytest.raises(ValueError):
+        terms.free_atom([6, 7, 3])
 
 
 def test_dispersion_reproduces_tkatchenko_scheffler_benzene():

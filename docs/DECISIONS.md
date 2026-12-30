@@ -8,9 +8,15 @@
 | 4 | Induced charges from the network, not from a self-consistent field | simple and fast, no convergence error; the price is finite reach |
 | 5 | Never fit to atomic charges from a density partition | they are not unique; dipoles, quadrupoles and energies are |
 | 6 | C6 from a learned volume ratio, trained on SAPT dispersion | one number per atom sets strength and damping; the data decide how carbon and hydrogen share it |
-| 7 | One global SAPT0 to SAPT(DFT) scale instead of one per molecule | transferable |
+| 7 | One global SAPT0 to SAPT(DFT) scale instead of one per molecule (replaced by 15) | transferable |
 | 8 | Geometric-mean C6 | allows Ewald summation, needed for interfaces |
 | 9 | Coulomb and dispersion only between different molecules | the network covers the inside of a molecule |
 | 10 | Fully flexible molecules and a 1 fs time step in MD | constraints would remove information the model is trained on |
 | 11 | Judge liquids by density and heat of vaporization together | density alone hid a 23 % error in the pilot |
 | 12 | Step 5 starts with the 343 vacuum clusters | the other 393 include an external field |
+| 13 | Dispersion is C6 + C8, with C8 from the D3 recipe and no strength of its own | C6 alone missed either separated or contact pairs; a fitted C8 strength did not do better on SAPT(DFT) |
+| 14 | Splinter level: aug-cc-pV(D+d)Z, exchange-dispersion not scaled | the smaller basis gives about 20 % less dispersion; the scaling is an empirical addition that matters only at very short range |
+| 15 | SAPT0 to SAPT(DFT) by one number per element, added to ln v (replaces 7) | SAPT0 over-estimates aromatic dispersion by about 20 % relative to other molecules; checked on left-out molecules |
+| 16 | The penalty on v pulls towards a fitted value per element, not towards 1 | the free atom is a poor guess for a bonded one; where data say nothing, the element's average is better |
+| 17 | Dimers above +5 kcal/mol in total are left out of the dispersion fit | they are not visited in a liquid |
+| 18 | The molecules of our own SAPT(DFT) set are held out of the Splinter fit | keeps that set an independent test |

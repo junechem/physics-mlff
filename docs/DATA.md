@@ -17,7 +17,10 @@ is not known yet.
 
 Splinter stores one XYZ file per dimer. Line 2 is comma-separated: title, total charge, charge of each monomer,
 then four groups of five energies in kcal/mol (total, electrostatics, exchange, induction, dispersion):
-jun-cc-pV(D+d)Z unscaled and scaled, then aug-cc-pV(D+d)Z unscaled and scaled.
+jun-cc-pV(D+d)Z unscaled and scaled, then aug-cc-pV(D+d)Z unscaled and scaled. The last field is the number of atoms
+of monomer 1. In the random configurations every atom was moved by up to 0.1 A, so bond lengths scatter widely
+(benzene C-C 1.22 to 1.57 A); in the optimized ones they do not. `scripts/import_splinter.py` reads the 1,677,830
+standard dimers and keeps the 601,974 with two neutral H, C, N, O molecules.
 
 ## Own reference data
 
