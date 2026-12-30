@@ -9,8 +9,8 @@
 | done | Step 1: gas-phase increments ([results](CHARGES.md)) | dipoles and quadrupoles of unseen molecules |
 | done | Step 2: induced charges and atomic dipoles, and their cost ([results](CHARGES.md)) | induced dipoles of unseen dimers and of the liquid clusters |
 | done | Interaction with external point charges | dipoles of the 393 clusters in external charges |
-| next | Step 5: short-range network | lower molecular force error than the pilot on the same test clusters |
-| | Periodic Ewald sums and an OpenMM driver | matches the cluster code, conserves energy |
+| next | Step 5: short-range network ([first results](SHORT_RANGE.md)) | lower molecular force error than the pilot on the same test clusters: not yet; hydrogen bonds against CCSD(T) |
+| done | Periodic sums and an OpenMM driver | matches the cluster code, conserves energy |
 | | Liquids: density and heat of vaporization | |
 | | Surface tension, OMol25 basis-set check | |
 

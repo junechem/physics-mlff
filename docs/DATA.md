@@ -8,7 +8,7 @@ Nothing in `data/` is tracked. All imported files use eV, angstrom and elementar
 |---|---|---|---|---|
 | SPICE 2.0.1, 2.0 million conformations, 37.5 GB | wB97M-D3(BJ)/def2-TZVPPD | dipoles, quadrupoles, energies, forces | [Zenodo 10975225](https://zenodo.org/records/10975225), [paper](https://arxiv.org/abs/2406.13112) | CC0 |
 | Splinter, about 1.7 million dimers | SAPT0 components | induction, dispersion | [figshare 22196992](https://doi.org/10.6084/m9.figshare.22196992), [paper](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10497680/) | see figshare record |
-| DES370K, dimers | CCSD(T), SAPT0 | checks | [Zenodo 5676266](https://zenodo.org/records/5676266) | CC BY 4.0 |
+| DES370K, dimers | CCSD(T), SAPT0 | contact energies | [Zenodo 5676266](https://zenodo.org/records/5676266) | CC BY 4.0 |
 | OMol25 (later) | wB97M-V/def2-TZVPD | basis-set check, solvent clusters | [paper](https://arxiv.org/abs/2505.08762), [Hugging Face](https://huggingface.co/facebook/OMol25) | CC BY 4.0, access on request |
 
 SPICE 2 contains no clusters of organic liquids: beyond dimers it has only water clusters and molecules in

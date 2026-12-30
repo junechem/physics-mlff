@@ -1,0 +1,52 @@
+# Short-range network: first results
+
+Training step 5 of [DESIGN.md](DESIGN.md), December 2026. **One** network for all molecules, started from the public
+MACELES-OFF (small) weights with its own latent charges switched off. It learns what is left of the energies and
+forces of our liquid clusters after Coulomb, induction and dispersion are subtracted.
+
+    scripts/train_short_range.py OUT --base MACELES-OFF_small.model --induction induction.pt \
+        --volumes volumes_sapt_dft.pt --leave-out toluene methyl_propanoate
+
+Of the 736 clusters, 528 are used for training and 62 for testing. All 80 clusters of toluene and methyl
+propanoate are left out. In the clusters computed inside external point charges, 53 % of the molecules sit within
+2.5 A of a charge; the smeared model charges describe that poorly, so their forces, and the energies of such
+clusters, are not used. Training takes 17 minutes on an RTX 2070 SUPER.
+
+## Net forces on molecules
+
+Root-mean-square error in meV/A on clusters that were not trained on. The pilot trained one model per liquid, on
+that liquid.
+
+| | Benzene | Butyl acetate | Toluene (left out) | Methyl propanoate (left out) |
+|---|---|---|---|---|
+| Pilot, one model per liquid | 9.2 | 12.5 | - | - |
+| Without explicit terms, vacuum clusters | 13.0 | 15.1 | 14.2 | 17.1 |
+| With explicit terms, vacuum clusters | 10.8 | 14.8 | 11.6 | 17.2 |
+| With explicit terms, all clusters | 11.1 | 13.2 | 11.3 | 14.0 |
+
+So a molecule that was never trained on is described about as well as the others. The pilot's own models are
+still slightly better for their own liquid. Forces on single atoms are less accurate with explicit terms (24
+instead of 13 meV/A on the vacuum clusters), because the network has to supply the full repulsion.
+
+## Dimers
+
+None of these energies was used in the training. DES370K gives CCSD(T) at the basis-set limit; values are the
+sum of the model over the sum of the reference for bound dimers of two equal molecules, at most 250 per
+molecule. Toluene has only 8 contact dimers there and is left out.
+
+| | Separated | Near | Contact |
+|---|---|---|---|
+| Acetone, butanone, methyl acetate, methyl propanoate, n-pentane | 0.97 to 1.02 | 0.96 to 1.06 | 0.95 to 1.03 |
+| Benzene | 0.95 | 0.97 | 0.85 |
+| Dimethylformamide | 0.99 | 1.03 | 1.06 |
+| 2-butanol, 2-propanol, methanol | 0.94 to 0.99 | 1.05 to 1.10 | 1.08 to 1.17 |
+| Acetic acid, N-methylformamide, N-methylacetamide | 1.01 to 1.06 | 1.11 to 1.16 | 1.11 to 1.16 |
+
+- **Separated pairs come out right without having been trained on.** The same network without explicit terms gives
+  0 to 5 % of the SAPT(DFT) energy of separated pairs.
+- **Hydrogen bonds are 8 to 17 % too strong.** The functional is probably not the reason: SPICE computed the same
+  dimers with a closely related functional and a basis with diffuse functions, and for 2-propanol, 2-butanol and
+  N-methylacetamide in contact it agrees with CCSD(T) within 2 %. Our clusters were computed without diffuse
+  functions and without a counterpoise correction, which makes contacts too strong.
+- **SAPT(DFT) is not a good reference for contact pairs.** Against our own SAPT(DFT) dimers, the contact energies of
+  this model look 6 to 33 % too strong (N-methylformamide 64 %), also where CCSD(T) shows no such error.

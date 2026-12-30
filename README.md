@@ -3,7 +3,7 @@
 A machine-learned force field for molecular liquids in which the long-range physics is explicit, and each
 part of it is fitted to quantum-chemical data that isolates that part.
 
-**Status: early development.** Two of the explicit parts are trained and tested on molecules left out of the fit:
+**Status: early development.** All parts have a first trained version, tested on molecules left out of the fit:
 
 - **Dispersion:** the mean energy of each of 18 small molecules is within 7 % of SAPT(DFT), for separated and for
   contact pairs ([docs/DISPERSION.md](docs/DISPERSION.md)).
@@ -11,7 +11,10 @@ part of it is fitted to quantum-chemical data that isolates that part.
   2.4 to 0.7 D inside external charges once neighbours polarize each other. The induction energy of separated
   pairs averages 1.08 of SAPT(DFT); pairs in contact are not described yet ([docs/CHARGES.md](docs/CHARGES.md)).
 
-The short-range network comes next. No liquid has been simulated with this model yet.
+- **Short-range network:** a first version, one for all molecules. Separated pairs agree with CCSD(T) within
+  6 %; hydrogen bonds are 8 to 17 % too strong ([docs/SHORT_RANGE.md](docs/SHORT_RANGE.md)).
+
+Molecular dynamics runs, but no liquid property has been established yet.
 
 ## Why
 
@@ -47,11 +50,12 @@ The full design, with its known limits, is in [docs/DESIGN.md](docs/DESIGN.md).
 |---|---|
 | `src/physmlff/terms.py` | Coulomb, polarization and dispersion energies in differentiable PyTorch |
 | `src/physmlff/networks.py`, `volumes.py`, `charges.py`, `induction.py` | the networks behind dispersion, bond increments and induction |
-| `src/physmlff/longrange.py` | all explicit terms and their forces, with optional external charges |
+| `src/physmlff/longrange.py`, `periodic.py` | all explicit terms and their forces, for clusters (with optional external charges) and for periodic boxes |
+| `src/physmlff/shortrange.py`, `dimers.py` | the MACE network, and CCSD(T) dimers as training data |
 | `src/physmlff/topology.py` | bonds and molecules from geometry |
-| `scripts/` | import of reference data, training and calibration of the dispersion term, GPU job queue |
+| `scripts/` | import of reference data, training of every part, molecular dynamics, checks, GPU job queue |
 | `tests/` | neutrality, limits, reference values, forces against finite differences |
-| `docs/` | [design](docs/DESIGN.md), [data](docs/DATA.md), [dispersion results](docs/DISPERSION.md), [charge results](docs/CHARGES.md), [pilot study](docs/PILOT.md), [roadmap](docs/ROADMAP.md), [decisions](docs/DECISIONS.md) |
+| `docs/` | [design](docs/DESIGN.md), [data](docs/DATA.md), [dispersion results](docs/DISPERSION.md), [charge results](docs/CHARGES.md), [short-range results](docs/SHORT_RANGE.md), [pilot study](docs/PILOT.md), [roadmap](docs/ROADMAP.md), [decisions](docs/DECISIONS.md) |
 
 ## Getting started
 

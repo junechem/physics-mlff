@@ -50,11 +50,16 @@ def intermolecular_pairs(molecule):
     return i[keep], j[keep]
 
 
-def coulomb(positions, charges, pairs, sigma=1.0):
-    """Coulomb energy of Gaussian charges of width ``sigma``; the point-charge value at long range."""
+def coulomb_pairs(positions, charges, pairs, sigma=1.0):
+    """Coulomb energy of every pair of Gaussian charges of width ``sigma``; point charges at long range."""
     i, j = pairs
     r = (positions[i] - positions[j]).norm(dim=1)
-    return COULOMB * (charges[i] * charges[j] * torch.erf(r / (math.sqrt(2) * sigma)) / r).sum()
+    return COULOMB * charges[i] * charges[j] * torch.erf(r / (math.sqrt(2) * sigma)) / r
+
+
+def coulomb(positions, charges, pairs, sigma=1.0):
+    """Total Coulomb energy; arguments as in ``coulomb_pairs``."""
+    return coulomb_pairs(positions, charges, pairs, sigma).sum()
 
 
 def polarization_cost(induced_increments, stiffness):

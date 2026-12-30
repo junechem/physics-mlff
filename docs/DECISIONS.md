@@ -25,3 +25,8 @@
 | 21 | Gas-phase and induced parts are fitted together, on total dipoles of single molecules and dimers | SPICE has no dipoles of the monomers at the dimer geometries, and the gas-phase error is as large as many induced dipoles |
 | 22 | Induction energies enter the fit only above 0.9 of the van der Waals contact distance | closer in they contain charge transfer, which is left to the short-range network |
 | 23 | External point charges act on the charges, bonds and atoms like neighbours that do not respond | makes the 393 clusters in external charges usable without new QM |
+| 24 | One short-range network for all molecules, not one per liquid | the goal is a transferable model; molecules left out of the training are described nearly as well |
+| 25 | Forces of molecules within 2.5 A of an external charge, and energies of clusters with such molecules, are not used | their net force errors stay above 100 meV/A; smeared charges cannot describe the contact |
+| 26 | Charges and dipoles in a periodic box: reciprocal sum only, conducting boundary | charges smeared over 1 A make the sum converge without a real-space part |
+| 27 | Dispersion in a periodic box: r^-6 by Ewald sum, r^-8 beyond 10 A by its average | no assumption of a uniform liquid for the part that matters at a surface |
+| 28 | Contact energies are judged against CCSD(T) (DES370K), not against our SAPT(DFT) dimers | the SAPT(DFT) set differs from CCSD(T) at contact by more than the model does |

@@ -143,10 +143,18 @@ class InductionNetwork(IncrementNetwork):
 
     def forward(self, positions, numbers, inside, bonds, between, external=None, iterations=8):
         """``between``: atom pairs of different molecules. ``external``: potential and field at the atoms."""
-        n = len(numbers)
-        h, b, s, alpha = self.gas_phase(positions, numbers, inside, bonds)
+        gas = self.gas_phase(positions, numbers, inside, bonds)
+        return self.respond(gas, positions, bonds, Interaction(positions, between), external, iterations, between)
+
+    def respond(self, gas, positions, bonds, interaction, external=None, iterations=8, between=None):
+        """Induced charges and dipoles for the output of ``gas_phase``.
+
+        ``interaction`` gives potential and field of all molecules but the atom's own, in a cluster or in a
+        periodic system.
+        """
+        h, b, s, alpha = gas
+        n = len(positions)
         i, j = bonds.unbind(1)
-        interaction = Interaction(positions, between)
         q = charges_from_increments(b, bonds, n)
         potential = interaction.potential(q)
         field = interaction.field(q) if self.atomic_dipoles else None
