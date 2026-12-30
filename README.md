@@ -16,7 +16,8 @@ part of it is fitted to quantum-chemical data that isolates that part.
   ([docs/SHORT_RANGE.md](docs/SHORT_RANGE.md)).
 
 Liquid simulations run, but **the first liquids are too dense and too strongly bound**: density +4 to +10 % and heat of
-vaporization +4 to +26 % for benzene, methanol and butyl acetate, from single runs of 10 ps.
+vaporization +4 to +26 % for benzene, methanol and butyl acetate, from single runs of 10 ps. The
+short-range network behind them was not yet trained on the SPICE energies and forces, as the design requires.
 
 ## Why
 
