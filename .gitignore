@@ -1,0 +1,12 @@
+# data, trained weights and run output stay out of the repository
+data/
+runs/
+*.model
+*.pt
+*.hdf5
+*.dcd
+.pixi/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/

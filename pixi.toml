@@ -1,0 +1,34 @@
+[workspace]
+name = "physmlff"
+version = "0.1.0"
+description = "Machine-learned force field for molecular liquids with explicit, physically fitted long-range terms"
+authors = ["junechem <87082719+junechem@users.noreply.github.com>"]
+channels = ["conda-forge"]
+platforms = ["linux-64"]
+
+[system-requirements]
+cuda = "12"
+
+[tasks]
+test = "python -m pytest -q tests"
+lint = "ruff check src scripts tests"
+
+[dependencies]
+python = "3.12.*"
+numpy = ">=1.26"
+scipy = "*"
+h5py = "*"
+ase = ">=3.23"
+openmm = ">=8.5.2,<9"
+matplotlib = "*"
+pytest = "*"
+ruff = "*"
+git = "*"
+
+[pypi-dependencies]
+physmlff = { path = ".", editable = true }
+torch = { version = ">=2.6", index = "https://download.pytorch.org/whl/cu126" }
+mace-torch = { git = "https://github.com/ACEsuit/mace.git" }
+les = { git = "https://github.com/ChengUCB/les.git" }
+cuequivariance-torch = ">=0.14.1, <0.15"
+cuequivariance-ops-torch-cu12 = ">=0.14.1, <0.15"
