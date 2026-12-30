@@ -41,7 +41,7 @@ The full design, with its known limits, is in [docs/DESIGN.md](docs/DESIGN.md).
 | Path | Contents |
 |---|---|
 | `src/physmlff/terms.py` | Coulomb, polarization and dispersion energies in differentiable PyTorch |
-| `src/physmlff/volumes.py` | the network behind the dispersion term |
+| `src/physmlff/networks.py`, `volumes.py`, `charges.py` | the networks behind the dispersion term and the bond increments |
 | `src/physmlff/topology.py` | bonds and molecules from geometry |
 | `scripts/` | import of reference data, training and calibration of the dispersion term, GPU job queue |
 | `tests/` | neutrality, limits, reference values, forces against finite differences |

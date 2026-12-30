@@ -31,7 +31,7 @@ class Dimers:
         self.energy = torch.as_tensor(energy, device=device, dtype=torch.float32)
 
     def batch(self, index):
-        """Positions, numbers, pairs inside molecules, pairs between them, and the dimer each of these is in."""
+        """Positions, numbers, pairs inside molecules, pairs between them, and the dimer of the latter."""
         size = self.start[index + 1] - self.start[index]
         n = int(size.max())
         slot = torch.arange(n, device=index.device)

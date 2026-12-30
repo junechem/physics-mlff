@@ -15,6 +15,9 @@ SPICE 2 contains no clusters of organic liquids: beyond dimers it has only water
 water. OMol25 has solvent-only clusters cut from electrolyte simulations; how many contain a single species
 is not known yet.
 
+`scripts/import_spice.py` keeps the entries of SPICE 2 in which every molecule is neutral and made of H, C, N and O.
+It has only been tested on a made-up file so far.
+
 Splinter stores one XYZ file per dimer. Line 2 is comma-separated: title, total charge, charge of each monomer,
 then four groups of five energies in kcal/mol (total, electrostatics, exchange, induction, dispersion):
 jun-cc-pV(D+d)Z unscaled and scaled, then aug-cc-pV(D+d)Z unscaled and scaled. The last field is the number of atoms

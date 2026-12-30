@@ -5,8 +5,9 @@ Reads the dimerpairs.*.tar.gz archives directly, without unpacking them (1.7 mil
 one .npz file. Format of the source: docs/DATA.md. Energies are converted to eV.
 
 Arrays: ``numbers`` and ``positions`` of all atoms of all dimers in a row; ``start`` (n + 1 offsets into
-them); ``n_first`` (atoms in monomer 1); ``monomers`` (n, 2), an index into ``monomer_names``; ``origin`` (n), an
-index into ``origin_names``; ``energies`` (n, 4 levels, 5 components), see ``levels`` and ``components``.
+them); ``n_first`` (atoms in monomer 1); ``monomers`` (n, 2), an index into ``monomer_names``; ``origin``
+(n), an index into ``origin_names``; ``energies`` (n, 4 levels, 5 components), see ``levels`` and
+``components``.
 """
 
 import argparse
