@@ -15,7 +15,8 @@ part of it is fitted to quantum-chemical data that isolates that part.
   6 %. Hydrogen bonds are 4 to 9 % too strong, after CCSD(T) dimers of other molecules were added to the training
   ([docs/SHORT_RANGE.md](docs/SHORT_RANGE.md)).
 
-Molecular dynamics runs, but no liquid property has been established yet.
+Liquid simulations run, but **the first liquids are too dense and too strongly bound**: density +4 to +10 % and heat of
+vaporization +4 to +26 % for benzene, methanol and butyl acetate, from single runs of 10 ps.
 
 ## Why
 

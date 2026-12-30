@@ -73,3 +73,26 @@ Hydrogen-bonded contacts are now 4 to 9 % too strong instead of 8 to 17 %. Separ
 molecular force error on test clusters goes from 19.8 to 20.8 meV/A, and on the two left-out molecules from 12.7 to
 13.4. The remaining error is expected if the clusters themselves over-bind, because the network still has to
 reproduce their forces.
+
+## First liquids
+
+`scripts/run_md.py`, 298 K, 1 bar, flexible molecules, 1 fs, boxes of about 1,000 atoms. **Rough numbers:** one run of
+10 ps each, averaged after 5 ps, and 30 separate molecules for 5 ps as the gas. The densities still wander by 1 to
+3 %. The heats of vaporization are corrected for the different mean temperatures of liquid and gas (up to
+2 kJ/mol); the gas energy of butyl acetate moved by up to 4 kJ/mol between the halves of a run.
+
+| | Benzene density | Benzene Hvap | Butyl acetate density | Butyl acetate Hvap | Methanol density | Methanol Hvap |
+|---|---|---|---|---|---|---|
+| Experiment | 0.874 | 33.9 | 0.876 | 43.9 | 0.787 | 37.6 |
+| Clusters only | 0.930 (+6 %) | 36.0 (+6 %) | 0.961 (+10 %) | 55.4 (+26 %) | 0.883 (+12 %) | 44.3 (+18 %) |
+| Clusters and CCSD(T) dimers | 0.912 (+4 %) | 35.2 (+4 %) | 0.967 (+10 %) | 55.4 (+26 %) | 0.842 (+7 %) | 42.7 (+13 %) |
+
+- **All three liquids are too dense and too strongly bound.** The CCSD(T) dimers help methanol, and perhaps benzene,
+  where the change is within the noise. They do not help butyl acetate, which is no better than in the pilot.
+- **The models follow their training data.** The inward pull between whole molecules (sum of position times net force)
+  on vacuum clusters outside the training agrees with the QM forces within about 2.3 kJ/mol per molecule for all
+  liquids with at least five such clusters, and within 1.5 for benzene and butyl acetate. The excess therefore
+  probably comes from the QM level of the clusters, or from arrangements that the clusters do not contain. For
+  methanol this could not be checked, because all its clusters are inside external charges.
+- Next test: train on forces computed with diffuse functions instead of our clusters, and see whether the
+  liquids change.
