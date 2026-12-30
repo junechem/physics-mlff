@@ -44,8 +44,8 @@ SAPT(DFT)/def2-TZVPPD dimers per molecule (20 separated, 10 in contact). They ar
 | methanol, acetic acid, acetone, butanone, methyl acetate, dimethylformamide, N-methylacetamide, N-methylformamide | - | 40 each |
 | **Total** | **343** | **393** |
 
-Only the vacuum clusters can be used directly in step 5. Forces on the others include the field of the
-surrounding classical charges, so the model needs an interaction with external charges first.
+**Only the vacuum clusters are ever used in training.** Forces on the others include the field of the
+surrounding classical charges.
 
 The dipole of every cluster is imported as well (`REF_dipole`), as a target for the induced charges.
 

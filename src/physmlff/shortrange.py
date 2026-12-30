@@ -50,18 +50,24 @@ def _convert(source, device):
     lost += [k for k, _ in converted.named_parameters() if k not in before and "symmetric" not in k]
     if lost:
         raise RuntimeError(f"weights not transferred: {lost}")
+    # The Coulomb constant is stored with the model, and the converter replaces it by that of the installed library.
+    converted.les.ewald.norm_factor = source.les.ewald.norm_factor
     return converted
 
 
-def load_base(path, device="cuda", fast=True):
-    """The public network without charges and atomic energies, and the atomic energies (eV) by element."""
+def load_base(path, device="cuda", fast=True, own_charges=False):
+    """The public network without atomic energies, and those energies (eV) by element.
+
+    Its latent charges are switched off unless ``own_charges``, which gives the model as it was released.
+    """
     # TorchScript would compile the model again for every new system size, at up to a minute each.
     torch.jit.set_fusion_strategy([("STATIC", 0), ("DYNAMIC", 0)])
     model = torch.load(path, map_location=device, weights_only=False).float()
     if fast:
         model = _convert(model, device)
-    scale = model.les_output_scale
-    model.les_output_scale = torch.zeros_like(scale) if torch.is_tensor(scale) else 0.0
+    scale = getattr(model, "les_output_scale", 1.0)  # older model files do not have it
+    if not own_charges:
+        model.les_output_scale = torch.zeros_like(scale) if torch.is_tensor(scale) else 0.0
     energies = model.atomic_energies_fn.atomic_energies
     elements = [int(z) for z in model.atomic_numbers]
     atomic = dict(zip(elements, energies.double().flatten().tolist(), strict=True))
@@ -86,3 +92,31 @@ def graph(atoms, model):
     heads = getattr(model, "heads", None) or ["Default"]
     config = config_from_atoms(atoms, head_name=heads[0])
     return AtomicData.from_config(config, z_table=table, cutoff=float(model.r_max), heads=heads)
+
+
+def atom_energies(model, positions, elements, edges):
+    """Energy of every atom (eV), the same as the full model without its latent charges, but faster.
+
+    ``elements`` are positions in the model's list of elements, ``edges`` are (sender, receiver).
+    """
+    attributes = torch.nn.functional.one_hot(elements, len(model.atomic_numbers)).to(positions)
+    vectors = positions[edges[1]] - positions[edges[0]]
+    lengths = vectors.norm(dim=1, keepdim=True)
+    h = model.node_embedding(attributes)
+    angular = model.spherical_harmonics(vectors)
+    radial, cutoff = model.radial_embedding(lengths, attributes, edges, model.atomic_numbers)
+    head, energy = torch.zeros_like(elements), 0.0
+    layers = zip(model.interactions, model.products, model.readouts, strict=True)
+    for k, (interaction, product, readout) in enumerate(layers):
+        h, skip = interaction(
+            node_attrs=attributes,
+            node_feats=h,
+            edge_attrs=angular,
+            edge_feats=radial,
+            edge_index=edges,
+            cutoff=cutoff,
+            first_layer=k == 0,
+        )
+        h = product(node_feats=h, sc=skip, node_attrs=attributes)
+        energy = energy + readout(h, head)[:, 0]
+    return model.scale_shift(energy, head)

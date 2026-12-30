@@ -27,7 +27,7 @@ from openmm import app, unit
 
 from physmlff.longrange import load_long_range
 from physmlff.periodic import PeriodicLongRange
-from physmlff.shortrange import graph, load_fine_tuned
+from physmlff.shortrange import graph, load_base, load_fine_tuned
 from physmlff.topology import find_bonds, molecule_index
 
 EV = 96.48533212  # kJ/mol
@@ -38,7 +38,11 @@ class FullModel:
 
     def __init__(self, short_range_file, base, start, periodic, cutoff=10.0, device="cuda"):
         self.device, self.periodic = device, periodic
-        self.network, saved = load_fine_tuned(short_range_file, base, device)
+        if short_range_file == "released":  # the public model with its own charges and none of our terms
+            self.network, saved = load_base(base, device, own_charges=True)[0], {"induction": None}
+            saved["offsets"] = dict.fromkeys(range(119), 0.0)
+        else:
+            self.network, saved = load_fine_tuned(short_range_file, base, device)
         self.network.requires_grad_(False)
         self.atoms = Atoms(start.numbers, pbc=periodic)
         # Positions with whole molecules are needed to find the bonds.
@@ -133,7 +137,7 @@ def main():
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("model", help="short_range.pt; it names the files of the explicit terms")
+    parser.add_argument("model", help="short_range.pt, which names the files of the explicit terms, or released: the public model alone")
     parser.add_argument("start", help="box of whole molecules, extended XYZ")
     parser.add_argument("out", type=Path)
     parser.add_argument("--base", required=True, help="public MACELES-OFF model file")

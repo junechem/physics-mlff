@@ -7,7 +7,6 @@ from ase import Atoms
 from .conformations import split_by_key
 from .longrange import LongRange
 from .shortrange import graph
-from .terms import coulomb_pairs, dispersion_pairs
 from .topology import find_bonds, molecule_index
 from .units import KCAL
 
@@ -70,17 +69,8 @@ def explicit_energies(terms: LongRange, dimers, device, size=128):
         x = torch.as_tensor(x, device=device).double()
         z = torch.as_tensor(numbers, device=device).long()
         with torch.no_grad():
-            o = terms.induction(x, z, tuple(inside), bonds.T, tuple(between), iterations=terms.iterations)
-            v, _ = terms.volumes(x, z, tuple(inside))
-            pair_owner = owner[between[0]]
-            zero = x.new_zeros(len(part))
-            e_coul = zero.index_add(0, pair_owner, coulomb_pairs(x, o.charges, tuple(between)))
-            e_ind = zero.index_add(0, owner[bonds[0]], o.bond_energy).index_add(0, owner, o.atom_energy)
-            pairs = dispersion_pairs(
-                x, z, v, tuple(between), damping=terms.volumes.damping, c8=terms.volumes.c8
-            )
-            e_disp = zero.index_add(0, pair_owner, pairs)
-        out.append(torch.stack([e_coul, e_ind, e_disp], 1).cpu().numpy())
+            energies = terms.batched(x, z, tuple(inside), tuple(between), bonds.T, owner, len(part))
+        out.append(energies.cpu().numpy())
     return np.concatenate(out)
 
 

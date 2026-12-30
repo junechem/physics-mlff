@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Fit the short-range network to what the explicit terms leave over (docs/DESIGN.md, training step 5).
 
-Data: our liquid clusters, energies and forces minus Coulomb, induction and dispersion between molecules. In
-clusters computed inside external point charges, the interaction with those charges is part of the explicit
-terms. That is a poor approximation for molecules that nearly touch a charge, so their forces are left out, and
-so is the energy of the whole cluster. Molecules named with --leave-out are not trained on at all.
+Data: our liquid clusters in vacuum, energies and forces minus Coulomb, induction and dispersion between
+molecules. Clusters computed inside external point charges are never used, for training or for checks. Molecules
+named with --leave-out are not trained on at all.
 
 Checks: forces and net molecular forces on unseen clusters and unseen molecules, and the interaction energy of
 our SAPT(DFT) dimers, which are never trained on. With --ccsd-t the network also learns CCSD(T) interaction
@@ -33,51 +32,44 @@ from physmlff.units import KCAL
 ELEMENTS = [1, 6, 7, 8]
 
 
-def explicit(long_range, atoms, field=None):
+def explicit(long_range, atoms):
     """Energy (eV) and forces of the explicit terms for one system."""
     device = next(long_range.parameters()).device
     bonds = find_bonds(atoms.numbers, atoms.positions)
     integers = [atoms.numbers, molecule_index(len(atoms), bonds), bonds]
     arguments = [torch.as_tensor(np.asarray(a), device=device).long() for a in integers]
-    if field is not None:
-        arguments += [torch.as_tensor(a, device=device).double() for a in (field[:, 1:], field[:, 0])]
     x = torch.as_tensor(atoms.positions, device=device).double()
     energy, forces, _ = long_range.energy_and_forces(x, *arguments)
     return energy.item(), forces.cpu().numpy()
 
 
-def load_clusters(folder, model, atomic, long_range, leave_out, vacuum_only=False, near=2.5):
-    """Graphs with targets, sorted into train, valid, test (unseen clusters) and unseen (molecules)."""
+def load_clusters(folder, model, atomic, long_range, leave_out):
+    """Graphs with targets, sorted into train, valid, test (unseen clusters) and unseen (molecules).
+
+    Files *_field.xyz hold clusters computed inside external point charges. They are always skipped: what the
+    network would learn from them is not an interaction between molecules.
+    """
     parts = {"train": [], "valid": [], "test": [], "unseen": []}
     for path in sorted(Path(folder).glob("*.xyz")):
-        name, in_field = path.stem.removesuffix("_field"), path.stem.endswith("_field")
-        if in_field and (vacuum_only or long_range is None):
-            continue  # without explicit terms nothing can represent the external charges
-        charges = np.load(path.with_suffix(".npz")) if in_field else None
+        name = path.stem
+        if name.endswith("_field"):
+            continue
         for k, atoms in enumerate(read(path, ":")):
-            field = charges[atoms.info["config"]] if in_field else None
             energy = atoms.info["REF_energy"] - sum(atomic[z] for z in atoms.numbers)
             forces = atoms.arrays["REF_forces"]
             if long_range is not None:
-                e, f = explicit(long_range, atoms, field)
+                e, f = explicit(long_range, atoms)
                 energy, forces = energy - e, forces - f
             molecule = atoms.arrays["molecule"].astype(int)
-            exposed = np.zeros(molecule.max() + 1, dtype=bool)
-            if in_field:
-                close = np.linalg.norm(atoms.positions[:, None] - field[None, :, 1:], axis=-1).min(1) < near
-                np.logical_or.at(exposed, molecule, close)
             g = graph(atoms, model)
             g.target_forces = torch.as_tensor(forces, dtype=torch.float32)
-            g.force_weight = torch.as_tensor(~exposed[molecule], dtype=torch.float32)
-            g.energy_weight = torch.tensor([float(not exposed.any())]).double()
             g.target_energy = torch.tensor([energy], dtype=torch.float64)
             g.composition = torch.tensor([[float((atoms.numbers == z).sum()) for z in ELEMENTS]]).double()
             g.atoms_in_system = torch.tensor([len(atoms)])
             g.molecule_of_atom = torch.as_tensor(molecule)
-            g.molecules_in_system = torch.tensor([len(exposed)])
-            info = {"name": name, "field": in_field, "exposed": exposed}
+            g.molecules_in_system = torch.tensor([molecule.max() + 1])
             part = "valid" if k % 10 == 4 else "test" if k % 10 == 9 else "train"
-            parts["unseen" if name in leave_out else part].append((g, info))
+            parts["unseen" if name in leave_out else part].append((g, name))
     return parts
 
 
@@ -95,8 +87,7 @@ def run(model, batch, training):
     molecule = batch.molecule_of_atom + first[batch.batch]
     d_force = out["forces"] - batch.target_forces
     net = d_force.new_zeros(int(batch.molecules_in_system.sum()), 3).index_add(0, molecule, d_force)
-    counted = net.new_zeros(len(net)).index_reduce(0, molecule, batch.force_weight, "amax")
-    return out["energy"].double() - batch.target_energy, d_force, net, counted
+    return out["energy"].double() - batch.target_energy, d_force, net
 
 
 def weighted_mean(squares, weight):
@@ -105,46 +96,33 @@ def weighted_mean(squares, weight):
 
 
 def score(model, data, offsets, size, device):
-    """Errors of one set, in total and by molecule; energies are per atom after the offsets per element.
-
-    Molecules next to an external charge, and energies of clusters with such molecules, are not counted. The
-    force error of those molecules is given separately.
-    """
+    """Errors of one set, in total and by molecule; energies are per atom after the offsets per element."""
     rows = []
     for k in range(0, len(data), size):
-        graphs, infos = zip(*data[k : k + size], strict=True)
+        graphs, names = zip(*data[k : k + size], strict=True)
         batch = next(batches(list(graphs), size, False, device))
         with torch.enable_grad():
-            energy, force, net, _ = (t.detach() for t in run(model, batch, False))
+            energy, force, net = (t.detach() for t in run(model, batch, False))
         energy = energy - batch.composition @ offsets
         split_force = force.split(batch.atoms_in_system.tolist())
         split_net = net.split(batch.molecules_in_system.tolist())
-        for g, info, e, n, f, m in zip(
-            graphs, infos, energy, batch.atoms_in_system, split_force, split_net, strict=True
-        ):
-            exposed = torch.as_tensor(info["exposed"], device=device)
-            inner = g.force_weight.to(device) > 0
+        for name, e, n, f, m in zip(names, energy, batch.atoms_in_system, split_force, split_net, strict=True):
             rows.append(
                 {
-                    "group": info["name"] + (" (field)" if info["field"] else ""),
-                    "energy": np.nan if exposed.any() else float(e / n) ** 2,
-                    "force": f[inner].square().mean().item(),
-                    "net": m[~exposed].square().mean().item(),
-                    "net_exposed": m[exposed].square().mean().item(),
+                    "group": name,
+                    "energy": float(e / n) ** 2,
+                    "force": f.square().mean().item(),
+                    "net": m.square().mean().item(),
                 }
             )
 
     def summary(rows):
-        rms = {}
-        for key in ("energy", "force", "net", "net_exposed"):
-            values = [r[key] for r in rows if np.isfinite(r[key])]
-            rms[key] = 1000 * float(np.sqrt(np.mean(values))) if values else 0.0
+        rms = {k: 1000 * float(np.sqrt(np.mean([r[k] for r in rows]))) for k in ("energy", "force", "net")}
         return {
             "n": len(rows),
             "energy_mev_atom": round(rms["energy"], 3),
             "force_mev_a": round(rms["force"], 2),
             "molecule_force_mev_a": round(rms["net"], 2),
-            "same_next_to_external_charges": round(rms["net_exposed"], 2),
         }
 
     groups = sorted({r["group"] for r in rows})
@@ -163,9 +141,8 @@ def fit_offsets(model, data, size, device):
     for batch in batches([g for g, _ in data], size, False, device):
         with torch.no_grad():
             out = model(batch.to_dict(), training=False, compute_force=False)
-        use = batch.energy_weight > 0
-        energy.append((out["energy"].double() - batch.target_energy)[use])
-        composition.append(batch.composition[use])
+        energy.append(out["energy"].double() - batch.target_energy)
+        composition.append(batch.composition)
     a, y = torch.cat(composition), torch.cat(energy)
     weight = 1 / a.sum(1)
     gram = (a * weight[:, None]).T @ (a * weight[:, None])
@@ -244,7 +221,6 @@ def main():
     parser.add_argument("--induction", help="induction.pt of the fitted charges")
     parser.add_argument("--volumes", help="volumes_sapt_dft.pt of the fitted dispersion")
     parser.add_argument("--no-long-range", action="store_true")
-    parser.add_argument("--vacuum-only", action="store_true", help="skip clusters in external charges")
     parser.add_argument("--clusters", default="data/clusters")
     parser.add_argument("--dimers", default="data/sapt")
     parser.add_argument("--ccsd-t", help="DES370K dimers from scripts/import_des370k.py")
@@ -267,10 +243,8 @@ def main():
 
     model, atomic = load_base(args.base, device)
     long_range = None if args.no_long_range else load_long_range(args.induction, args.volumes, device)
-    data = load_clusters(args.clusters, model, atomic, long_range, args.leave_out, args.vacuum_only)
+    data = load_clusters(args.clusters, model, atomic, long_range, args.leave_out)
     print({k: len(v) for k, v in data.items()}, flush=True)
-    exposed = np.concatenate([info["exposed"] for _, info in data["train"]])
-    print(f"molecules next to external charges, not used: {exposed.sum()} of {len(exposed)}", flush=True)
     offsets = fit_offsets(model, data["train"], args.batch, device)
     learned, checked = [], []
     if args.ccsd_t:
@@ -308,11 +282,10 @@ def main():
                 pairs = list(dimer_batches([learned[k] for k in chosen], size, "cpu"))
         for k in torch.randperm(len(groups)).tolist():
             batch = groups[k].clone().to(device)
-            energy, force, net, counted = run(model, batch, True)
+            energy, force, net = run(model, batch, True)
             energy = (energy - batch.composition @ offsets) / batch.atoms_in_system
-            loss = 10 * weighted_mean(force.square(), batch.force_weight)
-            loss = loss + 100 * weighted_mean(net.square(), counted)
-            loss = loss + 1000 * weighted_mean(energy.square()[:, None], batch.energy_weight).float()
+            loss = 10 * force.square().mean() + 100 * net.square().mean()
+            loss = loss + 1000 * energy.square().mean().float()
             if pairs:
                 systems, rest, weight = (t.to(device) for t in (pairs[k][0].clone(), *pairs[k][1:]))
                 miss = weight * (interaction_energy(model, systems, training=True) - rest)

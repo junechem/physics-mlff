@@ -31,3 +31,5 @@
 | 27 | Dispersion in a periodic box: r^-6 by Ewald sum, r^-8 beyond 10 A by its average | no assumption of a uniform liquid for the part that matters at a surface |
 | 28 | Contact energies are judged against CCSD(T) (DES370K), not against our SAPT(DFT) dimers | judged through the model, our SAPT(DFT) contact energies are weaker than CCSD(T) by 10 to 20 % for most molecules |
 | 29 | The short-range network is also trained on CCSD(T) dimer energies (DES370K), without our own molecules | halves the excess of hydrogen bonds on unseen molecules at almost no cost in cluster forces |
+| 30 | **Clusters computed inside external point charges are never used in training.** This withdraws 23 and 25 as far as training is concerned and returns to 12; the training scripts skip these files | errors in describing the point charges would be learned as interactions between molecules |
+| 31 | The short-range network is trained on SPICE 2, the vacuum clusters and CCSD(T) dimers at the same time, each with its own share of every step | the design asked for SPICE from the start; the small sets must not be drowned by the large one |

@@ -3,7 +3,8 @@
 > **Incomplete training.** [DESIGN.md](DESIGN.md) trains this network on SPICE 2 *and* the liquid clusters. The models on
 > this page were fitted to the clusters only (and, where stated, to CCSD(T) dimers); the SPICE energies and forces
 > were left out by mistake. They have in particular never seen an isolated molecule. The liquids below therefore do
-> not test the design.
+> not test the design. The models marked "all clusters", those with CCSD(T) dimers and the liquids below were also trained
+> on clusters computed inside external point charges, which is no longer done (decision 30). They are superseded.
 
 Training step 5 of [DESIGN.md](DESIGN.md), December 2026. **One** network for all molecules, started from the public
 MACELES-OFF (small) weights with its own latent charges switched off. It learns what is left of the energies and

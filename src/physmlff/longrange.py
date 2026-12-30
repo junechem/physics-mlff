@@ -8,7 +8,7 @@ import torch
 from torch import nn
 
 from .induction import InductionNetwork, external_potential
-from .terms import coulomb, dispersion
+from .terms import coulomb, coulomb_pairs, dispersion, dispersion_pairs
 from .volumes import VolumeNetwork
 
 
@@ -40,6 +40,25 @@ class LongRange(nn.Module):
         if external is not None:
             energies["external"] = (out.charges * external[0]).sum()
         return energies
+
+    def batched(self, positions, numbers, inside, between, bonds, owner, count):
+        """Coulomb, induction and dispersion energy, shape (count, 3), of many separate systems at once.
+
+        ``owner`` is the system of every atom; ``inside`` and ``between`` are the pairs of atoms of the same and of
+        different molecules of one system.
+        """
+        o = self.induction(positions, numbers, inside, bonds, between, iterations=self.iterations)
+        v, _ = self.volumes(positions, numbers, inside)
+        pair_owner, zero = owner[between[0]], positions.new_zeros(count)
+        disp = dispersion_pairs(
+            positions, numbers, v, between, damping=self.volumes.damping, c8=self.volumes.c8
+        )
+        parts = (
+            zero.index_add(0, pair_owner, coulomb_pairs(positions, o.charges, between)),
+            zero.index_add(0, owner[bonds[:, 0]], o.bond_energy).index_add(0, owner, o.atom_energy),
+            zero.index_add(0, pair_owner, disp),
+        )
+        return torch.stack(parts, 1)
 
     def energy_and_forces(self, positions, *args, **kwargs):
         """Total energy, forces, and the separate energies."""
