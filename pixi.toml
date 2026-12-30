@@ -32,3 +32,22 @@ mace-torch = { git = "https://github.com/ACEsuit/mace.git" }
 les = { git = "https://github.com/ChengUCB/les.git" }
 cuequivariance-torch = ">=0.14.1, <0.15"
 cuequivariance-ops-torch-cu12 = ">=0.14.1, <0.15"
+
+# For scripts/run_counterpoise.py: pixi run -e qm python scripts/run_counterpoise.py ...
+[feature.qm.dependencies]
+python = "3.12.*"
+numpy = ">=1.26"
+scipy = "*"
+ase = ">=3.23"
+pyscf = ">=2.13"
+gxx = "*"
+pytest = "*"
+
+[feature.qm.activation.env]
+PYTHONPATH = "src"
+
+[feature.qm.tasks]
+test-qm = "python -m pytest -q tests/test_counterpoise_program.py"
+
+[environments]
+qm = { features = ["qm"], no-default-feature = true }

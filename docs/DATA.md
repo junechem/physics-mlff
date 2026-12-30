@@ -49,6 +49,36 @@ surrounding classical charges.
 
 The dipole of every cluster is imported as well (`REF_dipole`), as a target for the induced charges.
 
+### Superposition error of the clusters
+
+wB97M-V/def2-TZVP without counterpoise correction binds the clusters too strongly: the functions of the neighbours
+improve the description of every molecule. The error is 0.4 to 2.7 kJ/mol per molecule (mean by liquid, first 440
+molecules). In the first clusters it was below 1 % of the forces on atoms but 6 to 9 % of the net forces between
+molecules, and in each of them it pulled the molecules together.
+
+The correction is the standard counterpoise correction for whole clusters: every molecule is converged in its own basis
+and in the basis of the entire cluster, energy and forces. Sums over pairs do not work; for one molecule of 2-butanol
+they gave 45 % too much. `src/physmlff/counterpoise.py` is a program for only this task. It needs 2 to 10 core-minutes
+per molecule, against about 250 with ORCA for one molecule of 2-butanol that takes 3 here.
+
+    pixi run -e qm python scripts/run_counterpoise.py data/clusters corrections MOLECULE...
+    scripts/apply_counterpoise.py data/clusters corrections data/clusters_cp
+
+Against PySCF with exact integrals (kJ/mol; forces and their errors as rms in kcal/mol/A on the atoms of the molecule,
+for water on all atoms; "pull" is the sum of position times net force of every molecule, in kcal/mol):
+
+| Molecule, ghosts | Energy, PySCF | Energy, here | Force | Force error | Pull, PySCF | Pull, here |
+|---|---|---|---|---|---|---|
+| water, water + methane | -2.655 | -2.627 | 0.247 | 0.008 | | |
+| benzene, one neighbour | -0.349 | -0.341 | 0.062 | 0.010 | -0.317 | -0.325 |
+| methyl propanoate, one neighbour | -0.984 | -0.979 | 0.153 | 0.011 | -0.637 | -0.645 |
+| 2-butanol, four neighbours | -2.061 | -2.052 | 0.191 | 0.007 | -2.082 | -2.087 |
+
+Energies are 0.4 to 2.5 % too small, always in this direction. The net force on benzene is 6 % too small, the others
+are within 3 %. For a whole cluster no exact reference was affordable. There the program agrees with its own finer
+settings within 1 %, but ORCA with default grids gives 6 % less energy for the same molecule (-3.69 against -3.94
+kJ/mol) and hardly any pull. The likely reason is ORCA's grid, which changes when ghosts are added; this is not proven.
+
 ## Pretrained model
 
 MACELES-OFF (small) from [ChengUCB/les_fit](https://github.com/ChengUCB/les_fit)
