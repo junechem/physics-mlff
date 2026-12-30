@@ -33,7 +33,7 @@ class Model:
     """Energies (eV, without isolated atoms) and forces of lists of systems (numbers, positions, molecule)."""
 
     def __init__(self, name, args, device):
-        self.name, self.device = name, device
+        self.name, self.device, self.cluster_head = name, device, args.cluster_head
         self.network, self.atomic = load_base(args.base, device, fast=name != "released", own_charges=name == "released")
         if name not in ("start", "released"):
             self.network = load_fine_tuned(name, args.base, device)[0]
@@ -63,6 +63,7 @@ class Model:
                 self.trainer.cutoff,
                 self.device,
             )
+            data.cluster_head = self.cluster_head
             start, order = 0, np.arange(len(items))
             while start < len(items):
                 end = fill(order, data.atoms, data.edges, 1298, 30000, start)
@@ -221,6 +222,7 @@ def main():
     parser.add_argument("--clusters", default="data/clusters")
     parser.add_argument("--dimers", default="data/sapt")
     parser.add_argument("--ccsd-t", default="data/des370k_chno.npz")
+    parser.add_argument("--cluster-head", action="store_true", help="use the head for the level of our clusters")
     parser.add_argument("--leave-out", nargs="*", default=["toluene", "methyl_propanoate"])
     args = parser.parse_args()
     warnings.filterwarnings("ignore")

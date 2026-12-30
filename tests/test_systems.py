@@ -82,3 +82,11 @@ def test_batched_explicit_forces_equal_single_ones():
         e, f, _ = terms.energy_and_forces(torch.tensor(item[1]), torch.tensor(item[0]), torch.tensor(item[2]), own)
         assert energy[k].sum().item() == pytest.approx(e.item(), abs=1e-10)
         assert torch.allclose(force[start[k] : start[k + 1]], f, atol=1e-10)
+
+
+def test_only_the_clusters_use_the_second_head():
+    main, clusters = (from_list([system(["CH4", "H2O"])], CUTOFF, "cpu") for _ in range(2))
+    assert make_batch([(main, [0])], torch.arange(119), CUTOFF, 40, 900).cluster_head is None
+    clusters.cluster_head = True
+    batch = make_batch([(main, [0]), (clusters, [0]), (main, [0])], torch.arange(119), CUTOFF, 40, 900)
+    assert batch.cluster_head.tolist() == [False] * 8 + [True] * 8 + [False] * 24

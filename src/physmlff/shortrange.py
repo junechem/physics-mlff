@@ -75,10 +75,21 @@ def load_base(path, device="cuda", fast=True, own_charges=False):
     return model.to(device), atomic
 
 
+def add_cluster_head(model, base, device="cuda", fast=True):
+    """A second set of output layers, for the QM level of our clusters. It starts from the public weights as well.
+
+    The network itself is shared. Everything that does not ask for the second head uses the first one.
+    """
+    model.cluster_readouts = load_base(base, device, fast)[0].readouts
+    return model
+
+
 def load_fine_tuned(path, base, device="cuda", fast=True):
-    """A network trained by scripts/train_short_range.py, with everything else that file contains."""
+    """A network trained by one of the training scripts, with everything else that file contains."""
     model, _ = load_base(base, device, fast)
     saved = torch.load(path, map_location=device, weights_only=True)
+    if any(k.startswith("cluster_readouts.") for k in saved["state"]):
+        add_cluster_head(model, base, device, fast)
     model.load_state_dict(saved["state"])
     return model, saved
 
@@ -94,10 +105,11 @@ def graph(atoms, model):
     return AtomicData.from_config(config, z_table=table, cutoff=float(model.r_max), heads=heads)
 
 
-def atom_energies(model, positions, elements, edges):
+def atom_energies(model, positions, elements, edges, cluster_head=None):
     """Energy of every atom (eV), the same as the full model without its latent charges, but faster.
 
-    ``elements`` are positions in the model's list of elements, ``edges`` are (sender, receiver).
+    ``elements`` are positions in the model's list of elements, ``edges`` are (sender, receiver). Atoms for which
+    ``cluster_head`` is true get their energy from the second head.
     """
     attributes = torch.nn.functional.one_hot(elements, len(model.atomic_numbers)).to(positions)
     vectors = positions[edges[1]] - positions[edges[0]]
@@ -118,5 +130,9 @@ def atom_energies(model, positions, elements, edges):
             first_layer=k == 0,
         )
         h = product(node_feats=h, sc=skip, node_attrs=attributes)
-        energy = energy + readout(h, head)[:, 0]
+        contribution = readout(h, head)[:, 0]
+        if cluster_head is not None:
+            second = model.cluster_readouts[k](h, head)[:, 0]
+            contribution = torch.where(cluster_head, second, contribution)
+        energy = energy + contribution
     return model.scale_shift(energy, head)

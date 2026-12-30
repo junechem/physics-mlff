@@ -17,10 +17,11 @@ class Systems:
     """Conformations with targets: energy (eV) and forces (eV/A), and which of them count.
 
     ``edges`` is the number of ordered pairs of atoms within the network's cutoff, for every conformation.
+    ``cluster_head`` is true if the targets have the QM level of our clusters and belong to the second head.
     """
 
     def __init__(self, conformations: Conformations, energy, forces, edges, energy_counts=None, force_counts=None):
-        c, self.conformations = conformations, conformations
+        c, self.conformations, self.cluster_head = conformations, conformations, False
         device = c.positions.device
         self.energy = torch.as_tensor(np.asarray(energy), device=device).double()
         self.forces = torch.as_tensor(np.asarray(forces), device=device).float()
@@ -72,6 +73,7 @@ class Batch:
     energy_counts: torch.Tensor
     force_counts: torch.Tensor
     source: torch.Tensor  # which of the sets a system comes from
+    cluster_head: torch.Tensor | None  # for every atom, padding included; None if no set needs the second head
 
 
 def make_batch(parts, element_index, cutoff, n_atoms, n_edges):
@@ -107,14 +109,19 @@ def make_batch(parts, element_index, cutoff, n_atoms, n_edges):
     system = names // (int(m.max()) + 1)
     several = torch.bincount(system, minlength=len(size))[system] > 1
     elements = torch.cat([element_index[z], element_index[z[:1]].expand(pad_atoms)])
-    return Batch(torch.cat([x, away]), elements, edges, n, owner, molecule, several, size, z, e, f, we, wf, source)
+    second = None
+    if any(data.cluster_head for data, _ in parts):
+        by_set = torch.tensor([data.cluster_head for data, _ in parts], device=device)
+        second = torch.cat([by_set[source][owner], torch.zeros(pad_atoms, dtype=torch.bool, device=device)])
+    targets = (e, f, we, wf, source, second)
+    return Batch(torch.cat([x, away]), elements, edges, n, owner, molecule, several, size, z, *targets)
 
 
 def evaluate(model, batch: Batch, training=False, forces=True):
     """Energy of every system and, if wanted, the forces on all atoms."""
     x = batch.positions.detach().requires_grad_(forces)
     with torch.set_grad_enabled(training or forces):
-        e = atom_energies(model, x, batch.elements, batch.edges)[: batch.n]
+        e = atom_energies(model, x, batch.elements, batch.edges, batch.cluster_head)[: batch.n]
         energy = torch.zeros(len(batch.size), device=e.device, dtype=torch.float64)
         energy = energy.index_add(0, batch.owner, e.double())
         if not forces:

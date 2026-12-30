@@ -3,8 +3,9 @@
 
 Every training step holds one liquid cluster, a few CCSD(T) dimers, and as many SPICE systems as fit, so the small sets
 are not drowned by the large one. The explicit terms are subtracted from all targets beforehand. SPICE and the
-clusters come from different QM levels, so each has its own energy offset per element. --no-clusters leaves our
-clusters out, to test their QM level. Clusters computed inside external point charges are never used.
+clusters come from different QM levels, which also differ in the forces inside molecules. The clusters therefore have
+their own output layers (head) and energy offsets; all other layers are shared. The main head, trained on SPICE and
+CCSD(T), is the one for simulations. --one-head trains without this separation, and --no-clusters leaves our clusters out, to test their QM level. Clusters computed inside external point charges are never used.
 
 Molecules named with --leave-out are in no training set; 5 % of the SPICE molecules are kept for validation.
 --check only gives the errors of existing models on those SPICE molecules.
@@ -24,7 +25,7 @@ from train_short_range import dimer_energies, load_clusters, prepare_ccsd_t, sco
 
 from physmlff.conformations import Conformations, molecule_key, split_by_key
 from physmlff.longrange import load_long_range
-from physmlff.shortrange import load_base, load_fine_tuned
+from physmlff.shortrange import add_cluster_head, load_base, load_fine_tuned
 from physmlff.systems import Systems, evaluate, fill, from_list, make_batch
 from physmlff.topology import find_bonds
 from physmlff.units import KCAL, KJ
@@ -240,6 +241,7 @@ def main():
     parser.add_argument("--ccsd-t-count", type=int, default=12000, help="number of training dimers")
     parser.add_argument("--ccsd-t-weight", type=float, default=1000.0, help="per eV^2")
     parser.add_argument("--no-clusters", action="store_true", help="do not train on our clusters")
+    parser.add_argument("--one-head", action="store_true", help="the same output layers for all sets")
     parser.add_argument("--leave-out", nargs="*", default=[], help="molecules not trained on")
     parser.add_argument("--passes", type=float, default=2.0, help="passes through SPICE")
     parser.add_argument("--steps", type=int, help="stop after this many steps instead")
@@ -303,6 +305,11 @@ def main():
     long_range = load_long_range(args.induction, args.volumes, device)
     graphs = load_clusters(args.clusters, model, atomic, long_range, args.leave_out)
     clusters = {k: cluster_systems(v, trainer.cutoff, device) for k, v in graphs.items() if v}
+    two_heads = not (args.one_head or args.no_clusters)
+    if two_heads:
+        add_cluster_head(model, args.base, device)
+        for data in clusters.values():
+            data.cluster_head = True
     learned, checked = prepare_ccsd_t(args.ccsd_t, args.dimers, args.ccsd_t_count, model, long_range, device)
     dimers = dimer_systems(learned, trainer.cutoff, device)
     checked = dimer_systems(checked, trainer.cutoff, device)
@@ -315,7 +322,10 @@ def main():
     parameters = [p for p in model.parameters() if p.is_floating_point()]
     for p in parameters:
         p.requires_grad_(True)
-    average = load_base(args.base, device)[0].requires_grad_(False)  # a copy; deepcopy does not work here
+    average = load_base(args.base, device)[0]  # a copy; deepcopy does not work here
+    if two_heads:
+        add_cluster_head(average, args.base, device)
+    average.requires_grad_(False)
     offsets = [spice_offset(average), cluster_offset(average)]
     optimizer = torch.optim.Adam(parameters, lr=args.rate, amsgrad=True)
 
@@ -344,7 +354,7 @@ def main():
     begin = time.time()
 
     def save(values):
-        final = offsets[0] if args.no_clusters else offsets[1]
+        final = offsets[0] if args.no_clusters or two_heads else offsets[1]
         saved = {"state": average.state_dict(), "atomic": atomic}
         saved |= {"offsets": dict(zip(ELEMENTS, final.tolist(), strict=True))}
         saved |= {"induction": args.induction, "volumes": args.volumes, "step": values["step"]}
@@ -386,6 +396,11 @@ def main():
         valid = clusters["valid"]
         p = trainer.predict(average, valid, np.arange(len(valid)))
         values["clusters"] = summary(p, offsets[1])
+        if two_heads:
+            valid.cluster_head = False
+            p = trainer.predict(average, valid, np.arange(len(valid)))
+            valid.cluster_head = True
+            values["clusters, main head"] = summary(p, fit_offset(p[0], p[1], p[4]))
         pair_error = ccsd_t_error(trainer, average, *checked)
         values["ccsd_t_rms_weighted_kcal"] = round(pair_error**0.5 / KCAL, 3)
 
@@ -407,9 +422,12 @@ def main():
     average.load_state_dict(torch.load(args.out / "short_range.pt", map_location=device, weights_only=True)["state"])
     result["spice"] = check_spice(trainer, average, spice, checks, spice_offset(average))
     # The errors on clusters with the same function as for the earlier models.
+    # It uses the main head, whose energy offsets for the clusters are fitted here.
+    clusters["train"].cluster_head = False
+    offset = cluster_offset(average)
     for part in ("valid", "test", "unseen"):
         if graphs[part]:
-            result["after"][part] = score(average, graphs[part], cluster_offset(average), 4, device)
+            result["after"][part] = score(average, graphs[part], offset, 4, device)
             print("after", part, json.dumps(result["after"][part], indent=1), flush=True)
     result["dimers"] = dimer_energies(average, long_range, args.dimers, device)
     (args.out / "result.json").write_text(json.dumps(result, indent=1))
