@@ -79,6 +79,10 @@ are within 3 %. For a whole cluster no exact reference was affordable. There the
 settings within 1 %, but ORCA with default grids gives 6 % less energy for the same molecule (-3.69 against -3.94
 kJ/mol) and hardly any pull. The likely reason is ORCA's grid, which changes when ghosts are added; this is not proven.
 
+The sum of all forces must be zero and is checked for every molecule. One of the first 3,300 failed (0.39 kcal/mol/A,
+all others below 0.03): a grid point with a large weight lay 0.03 A from the nucleus of a neighbour without grid
+points of its own. `run_counterpoise.py` repeats such molecules with grid points on more neighbours, which gave 0.006.
+
 ## Pretrained model
 
 MACELES-OFF (small) from [ChengUCB/les_fit](https://github.com/ChengUCB/les_fit)

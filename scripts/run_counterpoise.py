@@ -41,6 +41,27 @@ def claim(path):
     return True
 
 
+def total_force(result):
+    """Length of the sum of all forces (kcal/mol/A), which should be zero."""
+    return np.linalg.norm(result.gradient.sum(0)) * HARTREE / BOHR / KCAL
+
+
+def solve(atoms, own, log):
+    """Result for one molecule and whether it can be trusted.
+
+    A grid point with a large weight can lie almost on the nucleus of a neighbour that has no grid of its own. The
+    forces then do not add up to zero (0.39 kcal/mol/A for one benzene molecule, at most 0.03 for 3,300 others).
+    Grid points on more neighbours remove the problem.
+    """
+    for distance in (3.3, 5.0):
+        problem = Counterpoise(atoms.get_chemical_symbols(), atoms.positions, own, grid_distance=distance, log=log)
+        result = problem.run()
+        if max(result.last_steps) < 1e-4 and result.energy < 1e-6 and total_force(result) < 0.05:
+            return result, True
+        log(f"rejected with grid points up to {distance} angstrom")
+    return result, False
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("clusters", type=Path)
@@ -62,17 +83,13 @@ def main():
         start = time.time()
         with open(args.out / "logs" / f"{name}.log", "a", buffering=1) as log:
             try:
-                problem = Counterpoise(
-                    atoms.get_chemical_symbols(), atoms.positions, own, log=lambda s, f=log: print(s, file=f)
-                )
-                result = problem.run()
+                result, good = solve(atoms, own, lambda s, f=log: print(s, file=f))
             except Exception as error:  # noqa: BLE001 - one failed molecule must not stop the others
                 traceback.print_exc(file=log)
                 print(f"{name} FAILED: {error}", flush=True)
                 continue
         energy = result.energy * HARTREE / KJ
-        net = np.linalg.norm(result.gradient.sum(0)) * HARTREE / BOHR / KCAL
-        good = max(result.last_steps) < 1e-4 and energy < 0 and net < 0.2
+        net = total_force(result)
         np.savez(
             args.out / f"{name}{'' if good else '.bad'}.npz",
             bsse=result.energy,
