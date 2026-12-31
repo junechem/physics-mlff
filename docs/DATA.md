@@ -79,9 +79,35 @@ are within 3 %. For a whole cluster no exact reference was affordable. There the
 settings within 1 %, but ORCA with default grids gives 6 % less energy for the same molecule (-3.69 against -3.94
 kJ/mol) and hardly any pull. The likely reason is ORCA's grid, which changes when ghosts are added; this is not proven.
 
+The pull in whole clusters was checked through energies alone: all neighbours of the central molecule moved 3 % out and
+in, and the slope of the superposition error compared with the forces (kcal/mol). Benzene -1.50 from energies, -1.46
+from forces; butyl acetate -2.59 and -2.58; pentane -0.86 and -0.89. With a much finer grid the
+pull of benzene is -1.32 and its energy 3 % smaller, so a pull is uncertain by about 10 %.
+For butyl acetate and pentane the finer grid changes the pull by 1 % or less.
+
+**The program is made for def2-TZVP.** With the diffuse functions of def2-TZVPPD the pull in whole clusters depends on
+the grid (pentane: -1.50, with the finer grid -0.55, from energies -0.66), and benzene does not converge reliably.
+Isolated dimers work.
+
 The sum of all forces must be zero and is checked for every molecule. One of the first 3,300 failed (0.39 kcal/mol/A,
 all others below 0.03): a grid point with a large weight lay 0.03 A from the nucleus of a neighbour without grid
 points of its own. `run_counterpoise.py` repeats such molecules with grid points on more neighbours, which gave 0.006.
+
+### Superposition error in SPICE
+
+SPICE is not corrected for superposition error either. On the same geometries, its basis def2-TZVPPD against ours, sum
+over both molecules (150 dimers of our molecules in contact, ten per pair, pull along the line between the centres):
+
+| Dimers | Energy, ratio | Pull, ratio |
+|---|---|---|
+| 2-butanol | 0.17 | 0.17 |
+| acetone, methyl acetate, methyl propanoate with themselves | 0.23 to 0.34 | 0.24 to 0.32 |
+| benzene, toluene or pentane with acetone or methyl acetate | 0.31 to 0.61 | 0.35 to 0.39 |
+| benzene, toluene, pentane among themselves | 0.85 to 1.07 | 0.52 to 0.80 |
+
+The larger basis removes most of the error between polar molecules, but little of it between nonpolar ones. SPICE is
+used as it is: a network trained on it together with corrected clusters reproduces the weaker pull of these clusters
+([SHORT_RANGE.md](SHORT_RANGE.md)).
 
 ## Pretrained model
 
