@@ -99,6 +99,18 @@ def force_errors(predicted, reference, molecules):
     return result | ({"molecule_force_mev_a": round(1000 * float(np.sqrt(np.mean(net))), 1)} if net else {})
 
 
+def inward_pull(forces, positions, molecules):
+    """Sum over molecules of centre times net force, per molecule (kcal/mol); negative: pulled together.
+
+    It acts on the density of a liquid like an outside pressure. An error with the same direction in every molecule
+    shows here, while it partly cancels in the net forces.
+    """
+    count = molecules.max() + 1
+    centre = np.array([positions[molecules == k].mean(0) for k in range(count)])
+    net = np.array([forces[molecules == k].sum(0) for k in range(count)])
+    return float(((centre - centre.mean(0)) * net).sum()) / count / KCAL
+
+
 def spice_sets(args, names):
     """Validation systems of SPICE by kind, and those of our own molecules, with raw and with reduced targets."""
     left_out = [names[n] for n in args.leave_out]
@@ -141,13 +153,13 @@ def check_spice(model, sets):
     return result
 
 
-def check_clusters(model, folder, left_out):
+def check_clusters(model, folder, left_out, every=False):
     result, everything = {}, {"test": [], "left out": []}
     for path in sorted(Path(folder).glob("*.xyz")):
         if path.stem.endswith("_field"):
             continue
         frames = read(path, ":")
-        if path.stem not in left_out:
+        if path.stem not in left_out and not every:
             frames = [a for k, a in enumerate(frames) if k % 10 == 9]
         if not frames:
             continue
@@ -157,10 +169,14 @@ def check_clusters(model, folder, left_out):
             f = [a + explicit(model.terms, b)[1] for a, b in zip(f, frames, strict=True)]
         rows = [f, [a.arrays["REF_forces"] for a in frames], [m for _, _, m in items]]
         result[path.stem] = force_errors(*rows)
+        for label, forces in zip(("model", "labels"), rows, strict=False):
+            pull = [inward_pull(g, x, m) for g, (_, x, m) in zip(forces, items, strict=True)]
+            result[path.stem][f"pull_{label}_kcal"] = round(float(np.mean(pull)), 2)
         everything["left out" if path.stem in left_out else "test"].append(rows)
     for label, rows in everything.items():
         if rows:
             joined = [[x for part in column for x in part] for column in zip(*rows, strict=True)]
+            label = "training and test" if every and label == "test" else label
             result[f"all, {label}"] = force_errors(*joined)
     return result
 
@@ -223,6 +239,8 @@ def main():
     parser.add_argument("--dimers", default="data/sapt")
     parser.add_argument("--ccsd-t", default="data/des370k_chno.npz")
     parser.add_argument("--cluster-head", action="store_true", help="use the head for the level of our clusters")
+    parser.add_argument("--all-clusters", action="store_true", help="also the clusters of the training split")
+    parser.add_argument("--only", nargs="*", help="run only these checks: clusters, sapt_dft, ccsd_t, spice")
     parser.add_argument("--leave-out", nargs="*", default=["toluene", "methyl_propanoate"])
     args = parser.parse_args()
     warnings.filterwarnings("ignore")
@@ -231,11 +249,13 @@ def main():
     model = Model(args.model, args, "cuda")
     result = {"model": args.model}
     for label, check in (
-        ("clusters", lambda: check_clusters(model, args.clusters, args.leave_out)),
+        ("clusters", lambda: check_clusters(model, args.clusters, args.leave_out, args.all_clusters)),
         ("sapt_dft", lambda: check_sapt(model, args.dimers)),
         ("ccsd_t", lambda: check_ccsd_t(model, args.ccsd_t, names)),
         ("spice", lambda: check_spice(model, spice_sets(args, names))),
     ):
+        if args.only and label not in args.only:
+            continue
         result[label] = check()
         print(label, json.dumps(result[label]), flush=True)
         args.out.parent.mkdir(parents=True, exist_ok=True)
