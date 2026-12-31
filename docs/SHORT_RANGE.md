@@ -136,3 +136,41 @@ MACELES-OFF without any training of ours, one run per liquid of at most 20 ps, s
 |---|---|---|---|
 | Density, g/mL | 0.914 (+5 %) | 0.911 (+4 %) | 0.860 (+9 %) |
 | Hvap, kJ/mol | 27.7 (-18 %) | 36.8 (-16 %) | 37.2 (-1 %) |
+
+## Without superposition error in the cluster labels
+
+Two networks, identical in data, settings and number of steps (SPICE, 212 vacuum clusters, 12,000 CCSD(T) dimers; one
+head; 64,045 steps), differ only in the cluster labels: as computed, or with the superposition error removed
+([DATA.md](DATA.md)). Toluene and methyl propanoate were in neither training.
+
+**The network learns the correction.** Inward pull (sum of position times net force) per molecule, kcal/mol, all
+clusters of a liquid:
+
+| | Labels as computed | Trained on them | Labels corrected | Trained on them |
+|---|---|---|---|---|
+| Benzene | -2.14 | -2.29 | -1.22 | -1.39 |
+| Butyl acetate | -7.68 | -7.87 | -6.09 | -6.36 |
+| Cumene | -5.33 | -5.53 | -4.15 | -4.37 |
+| Cyclohexanol, first set | -10.01 | -10.14 | -8.23 | -8.38 |
+| 2-Butanol | -0.42 | -0.29 | +1.33 | +1.38 |
+| Pentane | -3.69 | -3.73 | -3.22 | -3.19 |
+| Toluene (left out) | -3.39 | -4.16 | -2.42 | -3.33 |
+| Methyl propanoate (left out) | -6.65 | -6.06 | -5.13 | -5.08 |
+
+Most of these clusters were in the training, except for the last two rows. On test clusters both networks are equally
+close to their own labels (24.6 and 24.8 meV/A on atoms, 12.9 and 13.1 on whole molecules), and equally good on SPICE
+and on CCSD(T) dimers as a whole. Contacts of 2-butanol and 2-propanol went from 3 % too strong to within 1 % of
+CCSD(T); benzene contacts, already too weak, went from 12 to 15 % too weak.
+
+**All three liquids improve.** Same procedure for both, 20 ps, density from the last 10 ps, Hvap from the last 15 ps:
+
+| | Benzene density | Benzene Hvap | Butyl acetate density | Butyl acetate Hvap | Methanol density | Methanol Hvap |
+|---|---|---|---|---|---|---|
+| Experiment | 0.874 | 33.9 | 0.876 | 43.9 | 0.787 | 37.6 |
+| Labels as computed | 0.935 (+7 %) | 37.7 (+11 %) | 0.963 (+10 %) | 55.1 (+25 %) | 0.855 (+9 %) | 42.2 (+12 %) |
+| Labels corrected | 0.910 (+4 %) | 35.5 (+5 %) | 0.942 (+8 %) | 51.3 (+17 %) | 0.834 (+6 %) | 41.3 (+10 %) |
+
+- The density falls by 2 to 3 % and Hvap by 1 to 4 kJ/mol. **All values remain too high**, so superposition error is one
+  cause of the excess and not the only one.
+- One run each. The density of corrected butyl acetate was still rising at the end (0.946 in the last 5 ps).
+- There are no methanol clusters in vacuum. Its change came through other molecules, or is partly noise.
