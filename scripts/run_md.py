@@ -6,7 +6,8 @@ Langevin dynamics at 1/ps and a Monte Carlo barostat at 1 bar, fully flexible mo
 see each other instead; heat of vaporization = U(gas) - U(liquid) + RT, both per molecule. --nve runs without
 thermostat and barostat, to see whether the total energy is conserved.
 
-Writes md.log every 50 steps and a checkpoint every 15 minutes, from which an interrupted run continues.
+Writes md.log every 50 steps, a frame of trajectory.xyz every picosecond (--frame-ps) and a checkpoint every 15
+minutes, from which an interrupted run continues.
 """
 
 import argparse
@@ -22,7 +23,7 @@ import numpy as np
 import openmm as mm
 import torch
 from ase import Atoms
-from ase.io import read
+from ase.io import read, write
 from openmm import app, unit
 
 from physmlff.longrange import load_long_range
@@ -133,6 +134,25 @@ def build(start, n, model, temperature, gas, seed, nve=False):
     return simulation
 
 
+def keep_frames(path, last_ps):
+    """Remove the frames after the checkpoint a run continues from, because they are simulated again."""
+    if path.exists():
+        frames = [f for f in read(path, index=":") if f.info["time_ps"] <= last_ps + 1e-6]
+        new = path.with_name("trajectory_new.xyz")
+        write(new, frames, format="extxyz")
+        new.replace(path)
+
+
+def save_frame(path, simulation, start, gas):
+    """Append positions (angstrom) and box. Molecules are not moved back into the box, so diffusion can be measured."""
+    state = simulation.context.getState(getPositions=True)
+    frame = Atoms(start.numbers, state.getPositions(asNumpy=True).value_in_unit(unit.angstrom), pbc=not gas)
+    if not gas:
+        frame.cell = state.getPeriodicBoxVectors(asNumpy=True).value_in_unit(unit.angstrom)
+    frame.info["time_ps"] = simulation.currentStep / 1000
+    write(path, frame, format="extxyz", append=True)
+
+
 def main():
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -146,7 +166,11 @@ def main():
     parser.add_argument("--nve", action="store_true", help="constant energy and volume")
     parser.add_argument("--temperature", type=float, default=298.15)
     parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--frame-ps", type=float, default=1.0, help="time between saved frames")
     args = parser.parse_args()
+    frame_steps = round(args.frame_ps * 1000)
+    if frame_steps < 50 or frame_steps % 50:
+        parser.error("--frame-ps must be a multiple of 0.05")
     warnings.filterwarnings("ignore")
     torch.cuda.set_per_process_memory_fraction(0.25)  # the card is shared with other programs
     args.out.mkdir(parents=True, exist_ok=True)
@@ -161,12 +185,16 @@ def main():
     model = FullModel(args.model, args.base, start, periodic=not args.gas)
     simulation = build(start, n, model, args.temperature, bool(args.gas), args.seed, args.nve)
     state_file, log_file = args.out / "state.xml", args.out / "md.log"
+    trajectory = args.out / "trajectory.xyz"
     if state_file.exists():
         simulation.loadState(str(state_file))
+        keep_frames(trajectory, simulation.currentStep / 1000)
     else:
         simulation.context.setPositions(start.positions / 10)
         simulation.context.setVelocitiesToTemperature(args.temperature, args.seed)
         log_file.write_text("# ps  U (kJ/mol per molecule)  T (K)  density (g/mL)  total energy (kJ/mol per molecule)\n")
+    if not trajectory.exists():
+        save_frame(trajectory, simulation, start, bool(args.gas))
     mass = start.get_masses().sum() * 1.66053907e-3  # g/mL nm^3
     first, last = simulation.currentStep, round(args.ps * 1000)
     begin = saved = time.time()
@@ -184,6 +212,8 @@ def main():
             time_ps, total = simulation.currentStep / 1000, potential + kinetic / count
             log.write(f"{time_ps:.3f} {potential:.4f} {temperature:.1f} {density:.5f} {total:.5f}\n")
             log.flush()
+            if simulation.currentStep % frame_steps == 0:
+                save_frame(trajectory, simulation, start, bool(args.gas))
             if time.time() - saved > 900 or simulation.currentStep >= last:
                 simulation.saveState(str(args.out / "state_new.xml"))
                 (args.out / "state_new.xml").replace(state_file)
