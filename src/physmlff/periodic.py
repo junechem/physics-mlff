@@ -15,6 +15,7 @@ from torch import nn
 
 from .induction import Interaction
 from .terms import dispersion_pairs, free_atom
+from .threebody import three_body
 from .units import COULOMB
 
 
@@ -119,11 +120,14 @@ def dispersion_ewald(positions, numbers, volume_ratio, box, inside, molecule, da
 class PeriodicLongRange(nn.Module):
     """The terms of ``LongRange`` for one liquid box with a fixed list of molecules.
 
-    Positions must be given with whole molecules (not cut at the boundary).
+    Positions must be given with whole molecules (not cut at the boundary). ``three_body`` adds the dispersion of three
+    molecules, which is for simulations only (threebody.py): a cutoff (angstrom) and the energy of all triples beyond it
+    times the square of the volume (eV angstrom^6). That remainder is taken as an average that scales as 1/V^2.
     """
 
-    def __init__(self, long_range, numbers, molecule, bonds, cutoff=10.0, largest=4.5, iterations=4):
+    def __init__(self, long_range, numbers, molecule, bonds, cutoff=10.0, largest=4.5, iterations=4, three_body=None):
         super().__init__()
+        self.three_body = three_body
         self.terms, self.cutoff, self.largest = long_range, cutoff, largest
         self.iterations = iterations
         if not long_range.induction.atomic_dipoles:
@@ -152,7 +156,7 @@ class PeriodicLongRange(nn.Module):
         q = torch.zeros_like(positions[:, 0]).index_add(0, j, moved).index_add(0, i, -moved)
         cost = 0.5 * (db.square() / s).double().sum() + 0.5 * (p.square().sum(1) / alpha).double().sum()
         volume, _ = volumes(positions, self.numbers, self.inside)
-        return {
+        parts = {
             "electrostatic": interaction.energy(q, p) + cost,
             "dispersion": dispersion_ewald(
                 positions,
@@ -166,6 +170,11 @@ class PeriodicLongRange(nn.Module):
                 self.cutoff,
             ),
         }
+        if self.three_body is not None:
+            cutoff, beyond = self.three_body
+            energy = three_body(positions, self.numbers, volume, self.molecule, volumes.damping, box, cutoff)
+            parts["three_body"] = energy + beyond / box.double().prod() ** 2
+        return parts
 
     def energy_and_forces(self, positions, box):
         """Total energy, forces, and the separate energies."""

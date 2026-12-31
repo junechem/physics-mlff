@@ -37,7 +37,7 @@ EV = 96.48533212  # kJ/mol
 class FullModel:
     """Energy and forces of all terms for a fixed set of molecules, in a periodic box or without one."""
 
-    def __init__(self, short_range_file, base, start, periodic, cutoff=10.0, device="cuda"):
+    def __init__(self, short_range_file, base, start, periodic, cutoff=10.0, device="cuda", three_body=None):
         self.device, self.periodic = device, periodic
         if short_range_file == "released":  # the public model with its own charges and none of our terms
             self.network, saved = load_base(base, device, own_charges=True)[0], {"induction": None}
@@ -54,7 +54,7 @@ class FullModel:
         if periodic and saved["induction"]:
             terms = load_long_range(saved["induction"], saved["volumes"], device).float()
             index = [torch.as_tensor(a, device=device).long() for a in (start.numbers, self.molecule, self.bonds)]
-            self.explicit = PeriodicLongRange(terms, *index, cutoff=cutoff)
+            self.explicit = PeriodicLongRange(terms, *index, cutoff=cutoff, three_body=three_body)
 
     def __call__(self, positions, box=None):
         """Energy (eV, without the free atoms and QM-level constants) and forces (eV/A), positions in A."""
@@ -167,6 +167,13 @@ def main():
     parser.add_argument("--temperature", type=float, default=298.15)
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--frame-ps", type=float, default=1.0, help="time between saved frames")
+    parser.add_argument(
+        "--three-body",
+        nargs=2,
+        type=float,
+        metavar=("CUTOFF", "BEYOND"),
+        help="add the dispersion of three molecules: cutoff (A) and energy of the box beyond it times V^2 (eV A^6)",
+    )
     args = parser.parse_args()
     frame_steps = round(args.frame_ps * 1000)
     if frame_steps < 50 or frame_steps % 50:
@@ -182,7 +189,7 @@ def main():
     if args.gas:
         start = isolated(start, n, args.gas)
     count = len(start) // n
-    model = FullModel(args.model, args.base, start, periodic=not args.gas)
+    model = FullModel(args.model, args.base, start, periodic=not args.gas, three_body=args.three_body)
     simulation = build(start, n, model, args.temperature, bool(args.gas), args.seed, args.nve)
     state_file, log_file = args.out / "state.xml", args.out / "md.log"
     trajectory = args.out / "trajectory.xyz"

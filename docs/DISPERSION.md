@@ -65,3 +65,39 @@ between about 0.88 (separated benzene) and 1.11 (N-methylformamide in contact).
 - Only H, C, N and O. A cluster check in periodic liquids has not been done.
 - An earlier version of the network was discontinuous at its 5 A cutoff. A test caught it, and all numbers here are
   from the corrected version.
+
+## Three molecules at once
+
+The pair term leaves out the Axilrod-Teller-Muto energy of three molecules. `threebody.py` adds it in MD only:
+wB97M-V, which made the training labels, has no such term, so subtracting it from the labels or training with it
+would be wrong. It uses the C6 coefficients above, C9 = sqrt(C6 C6 C6) as in D3, the damping of the pair term for each
+of the three pairs, and counts only atoms of three different molecules. Nothing is fitted.
+
+**Against coupled cluster.** CCSD(T) minus MP2 is a measure of three-body dispersion, because MP2 has none.
+
+| Reference | Published | This term |
+|---|---|---|
+| 3B-69 trimers, sum over the 50 with all contacts below 4 A | 1.00 | 1.01 |
+| Benzene crystal, kJ/mol per molecule | 3.10 | 3.66 |
+| of it, contacts up to 3 A | 2.40 | 2.33 |
+| 3 to 6 A | 0.53 | 1.08 |
+| 6 to 15 A | 0.17 | 0.26 |
+
+Contacts are the geometric mean of the three closest distances. The trimers are from Rezac et al., J. Chem. Theory
+Comput. 11, 3065 (2015); their root-mean-square difference is 0.020 kcal/mol for a mean size of 0.059. The crystal is
+from Borca et al., J. Chem. Phys. 158, 234102 (2023). The term is right for touching molecules and too strong at
+medium distance. C9 = 3/4 alpha C6 is closer to exact values for free atoms, but 22 % too strong for the trimers and
+56 % for the crystal, so it is not used.
+
+**In the liquids.** Averages over 10 ps, each run continued from the same model without the term. Density in g/mL,
+heat of vaporization in kJ/mol, classical nuclei.
+
+| Liquid | Without | With | Experiment |
+|---|---|---|---|
+| Benzene | 0.900 / 34.8 | 0.859 / 31.5 | 0.874 / 33.9 |
+| Butyl acetate | 0.941 / 52.0 | 0.907 / 47.1 | 0.876 / 43.9 |
+| Methanol | 0.830 / 41.5 (75 ps) | 0.760 / 39.4 | 0.787 / 37.6 |
+
+These are single short runs, and the densities with the term were still falling in the second half. Butyl acetate moves
+towards experiment in both properties. Benzene and methanol end below the experimental density, benzene also with
+too low a heat of vaporization. The term is about 20 % uncertain, and it is not tuned to these numbers.
