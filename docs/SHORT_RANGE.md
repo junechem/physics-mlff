@@ -184,13 +184,13 @@ one gas run; density from the last 10 ps, Hvap from the last 15 ps. Mean, and th
 ## Three-molecule energies corrected towards MP2
 
 wB97M-V (def2-TZVP) binds three molecules more strongly than MP2 (aug-cc-pVDZ), both counterpoise corrected. A small
-network learned the difference from 330 vacuum trimers, and its prediction was added to the cluster labels. It
-reproduces left-out trimers with an error of 0.010 kcal/mol (0.013 if a whole liquid is left out); the difference itself
-is 0.042. Two networks were trained on corrected labels:
+network learned the difference from 144 vacuum trimers, and its prediction was added to the cluster labels. The same
+network fitted to 314 trimers reproduces left-out ones with an error of 0.010 kcal/mol (0.013 if a whole liquid is left
+out); the difference itself is 0.042. The cluster labels would change by less than 0.1 kJ/mol per molecule. Two networks
+were trained on corrected labels:
 
-- **B:** as the network above (A), with corrected cluster labels (correction from the first 144 trimers).
-- **C:** the same with the correction from 330 trimers, and trained directly on MP2 three-molecule energies and forces of
-  275 trimers (`--trimers`).
+- **B:** as the network above (A), with corrected cluster labels.
+- **C:** the same labels, and trained directly on MP2 three-molecule energies and forces of 275 trimers (`--trimers`).
 
 | Errors of the three-molecule part on 29 trimers not trained on | A | B | C | C, its training trimers |
 |---|---|---|---|---|
