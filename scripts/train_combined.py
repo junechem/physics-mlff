@@ -24,7 +24,14 @@ import h5py
 import numpy as np
 import torch
 from ase.io import read
-from train_short_range import dimer_energies, load_clusters, prepare_ccsd_t, score, weighted_mean
+from train_short_range import (
+    dimer_energies,
+    load_clusters,
+    prepare_ccsd_t,
+    prepare_own_pairs,
+    score,
+    weighted_mean,
+)
 
 from physmlff.conformations import Conformations, molecule_key, split_by_key
 from physmlff.longrange import load_long_range
@@ -258,6 +265,10 @@ def main():
     parser.add_argument("--ccsd-t", default="data/des370k_chno.npz")
     parser.add_argument("--ccsd-t-count", type=int, default=12000, help="number of training dimers")
     parser.add_argument("--ccsd-t-weight", type=float, default=1000.0, help="per eV^2")
+    parser.add_argument(
+        "--own-pairs", type=int, default=0, help="CCSD(T) scans of our own molecules, this many pairs per step"
+    )
+    parser.add_argument("--own-pairs-of", nargs="+", help="only these molecules (default: all but --leave-out)")
     parser.add_argument("--trimers", help="folder with three-molecule energies and forces")
     parser.add_argument(
         "--trimer-weights",
@@ -338,9 +349,15 @@ def main():
         for data in clusters.values():
             data.cluster_head = True
     learned, checked = prepare_ccsd_t(args.ccsd_t, args.dimers, args.ccsd_t_count, model, long_range, device)
+    others = len(learned)
+    if args.own_pairs:
+        chosen = set(args.own_pairs_of or names) - set(args.leave_out)
+        keys = {names[n] for n in chosen}
+        learned = learned + prepare_own_pairs(args.ccsd_t, keys, model, long_range, device)
     dimers = dimer_systems(learned, trainer.cutoff, device)
     checked = dimer_systems(checked, trainer.cutoff, device)
-    print({k: len(v) for k, v in clusters.items()}, "clusters;", len(learned), "CCSD(T) dimers", flush=True)
+    print({k: len(v) for k, v in clusters.items()}, "clusters;", others, "CCSD(T) dimers;", end=" ")
+    print(len(learned) - others, "scans of our own molecules", flush=True)
 
     trimers = trimers_checked = None
     if args.trimers:
@@ -380,7 +397,9 @@ def main():
                 small_parts.trimers = random.permutation(len(trimers))
             small_parts.trimer = small_parts.trimers[[step % len(trimers)]]
             parts.append((trimers.systems, trimers.index(small_parts.trimer)))
-        pick = random.integers(0, len(learned), args.dimers_per_step)
+        pick = random.integers(0, others, args.dimers_per_step)
+        if args.own_pairs:
+            pick = np.r_[pick, random.integers(others, len(learned), args.own_pairs)]
         parts.append((dimers[0], (3 * pick[:, None] + np.arange(3)).ravel()))
         return parts, pick
 

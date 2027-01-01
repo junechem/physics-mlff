@@ -158,14 +158,26 @@ def prepare_ccsd_t(path, folder, count, model, long_range, device):
         one = first[first.arrays["molecule"] == 0]
         held_out.append(molecule_key(one.numbers, find_bonds(one.numbers, one.positions)))
     data, lists = load_dimers(path, held_out, count)
-    out = []
-    for index in lists:
-        items = [dimer(data, d) for d in index]
-        rest = data["ccsd_t"][index] - explicit_energies(long_range, items, device).sum(1)
-        # Errors count relative to the energy above 3 kcal/mol, absolutely below.
-        weight = 1 / (1 + np.abs(data["ccsd_t"][index]) / (3 * KCAL))
-        out.append(list(zip([triplet(i, model) for i in items], rest, weight, strict=True)))
-    return out
+    return [dimer_rows(data, index, model, long_range, device) for index in lists]
+
+
+def prepare_own_pairs(path, keys, model, long_range, device, origin=("qm_opt_dimer", "md_dimer"), largest=5.0):
+    """Pairs of equal molecules with one of the ``keys``. Distance scans are for training; the pairs taken from
+    snapshots of liquids (origin md_nmer) are the test."""
+    raw = np.load(path)
+    data = {k: raw[k] for k in raw.files}
+    good = (data["keys"][:, 0] == data["keys"][:, 1]) & np.isin(data["keys"][:, 0], list(keys))
+    good &= np.isin(data["group"], origin) & (data["ccsd_t"] < largest * KCAL)
+    return dimer_rows(data, np.nonzero(good)[0], model, long_range, device)
+
+
+def dimer_rows(data, index, model, long_range, device):
+    """Triplets of systems, energies left for the network, and weights."""
+    items = [dimer(data, d) for d in index]
+    rest = data["ccsd_t"][index] - explicit_energies(long_range, items, device).sum(1)
+    # Errors count relative to the energy above 3 kcal/mol, absolutely below.
+    weight = 1 / (1 + np.abs(data["ccsd_t"][index]) / (3 * KCAL))
+    return list(zip([triplet(i, model) for i in items], rest, weight, strict=True))
 
 
 def dimer_batches(items, size, device):
