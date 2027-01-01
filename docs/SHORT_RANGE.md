@@ -180,3 +180,36 @@ one gas run; density from the last 10 ps, Hvap from the last 15 ps. Mean, and th
 - **All values remain too high**, so superposition error is one cause of the excess and not the only one.
 - Butyl acetate with corrected labels was still becoming denser at the end of both runs (0.947 in the last 5 ps).
 - There are no methanol clusters in vacuum in the training; its change came through other molecules.
+
+## Three-molecule energies corrected towards MP2
+
+wB97M-V (def2-TZVP) binds three molecules more strongly than MP2 (aug-cc-pVDZ), both counterpoise corrected. A small
+network learned the difference from 330 vacuum trimers, and its prediction was added to the cluster labels. It
+reproduces left-out trimers with an error of 0.010 kcal/mol (0.013 if a whole liquid is left out); the difference itself
+is 0.042. Two networks were trained on corrected labels:
+
+- **B:** as the network above (A), with corrected cluster labels (correction from the first 144 trimers).
+- **C:** the same with the correction from 330 trimers, and trained directly on MP2 three-molecule energies and forces of
+  275 trimers (`--trimers`).
+
+| Errors of the three-molecule part on 29 trimers not trained on | A | B | C | C, its training trimers |
+|---|---|---|---|---|
+| Energy, rms (mean), kcal/mol | 0.049 (+0.009) | 0.067 (+0.040) | 0.052 (+0.002) | 0.009 (0.000) |
+| Force on whole molecules, kcal/mol/A | 0.094 | 0.101 | 0.065 | 0.011 |
+
+Liquids, all with three-body dispersion in MD ([DISPERSION.md](DISPERSION.md)); one run of 20 ps each, density from the
+last 10 ps. Rough numbers.
+
+| | Experiment | A | B | C |
+|---|---|---|---|---|
+| Benzene, density / Hvap | 0.874 / 33.9 | 0.859 / 31.5 | 0.786 / 27.4 | 0.788 / 26.9 |
+| Butyl acetate | 0.876 / 43.9 | 0.907 / 47.1 | 0.841 / 43.1 | 0.848 / 42.0 |
+| Methanol | 0.787 / 37.6 | 0.760 / 39.4 | 0.712 / 38.1 | 0.764 / 39.5 |
+
+- **The correction did not improve the liquids as a whole.** C is as good as A or slightly better for butyl acetate and
+  methanol, and clearly worse for benzene, which is now 10 % too light and 21 % under-bound.
+- The average three-molecule energy of A, trained on uncorrected labels, was already close to MP2. The corrected labels
+  pushed B past it; the trimers brought C back.
+- C has weaker pairs: for benzene contacts 0.77 of CCSD(T), against 0.85 in A and 0.82 in B. The labels contain part of
+  this error: wB97M-V itself gives 0.91 for 12 benzene pairs in def2-TZVP, and 0.97 to 1.03 for the other molecules tested.
+- C reproduces its training trimers much better than others, so more trimers are needed.
