@@ -248,6 +248,7 @@ def main():
     )
     parser.add_argument("out", type=Path, help="folder for the model and the results")
     parser.add_argument("--base", required=True, help="public MACELES-OFF model file")
+    parser.add_argument("--start", help="short_range.pt of an earlier training to continue from")
     parser.add_argument("--induction", required=True, help="induction.pt of the fitted charges")
     parser.add_argument("--volumes", required=True, help="volumes_sapt_dft.pt of the fitted dispersion")
     parser.add_argument("--spice", default="data/spice_chno.h5")
@@ -358,6 +359,10 @@ def main():
     average = load_base(args.base, device)[0]  # a copy; deepcopy does not work here
     if two_heads:
         add_cluster_head(average, args.base, device)
+    if args.start:
+        state = torch.load(args.start, map_location=device, weights_only=True)["state"]
+        model.load_state_dict(state)
+        average.load_state_dict(state)
     average.requires_grad_(False)
     offsets = [spice_offset(average), cluster_offset(average)]
     optimizer = torch.optim.Adam(parameters, lr=args.rate, amsgrad=True)
