@@ -474,8 +474,8 @@ def main():
         print(json.dumps(values), flush=True)
         if value < best:
             best = value
-            save(values)
-        save(values, "last.pt")  # the best value can be decided by a few trimers
+            save(values, "best.pt")
+        save(values)  # the last network is the one used: a few trimers can decide which value is the best
     result = {"args": vars(args) | {"out": str(args.out)}, "history": history, "after": {}}
     average.load_state_dict(
         torch.load(args.out / "short_range.pt", map_location=device, weights_only=True)["state"]
