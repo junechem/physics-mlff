@@ -7,6 +7,9 @@ clusters come from different QM levels, which also differ in the forces inside m
 their own output layers (head) and energy offsets; all other layers are shared. The main head, trained on SPICE and
 CCSD(T), is the one for simulations. --one-head trains without this separation, and --no-clusters leaves our clusters out, to test their QM level. Clusters computed inside external point charges are never used.
 
+--trimers adds three-molecule energies and forces (physmlff.trimers): one trimer per step, seven systems. Cluster
+energies alone do not tell the network which part of an error belongs to pairs and which to groups of three.
+
 Molecules named with --leave-out are in no training set; 5 % of the SPICE molecules are kept for validation.
 --check only gives the errors of existing models on those SPICE molecules.
 """
@@ -28,6 +31,7 @@ from physmlff.longrange import load_long_range
 from physmlff.shortrange import add_cluster_head, load_base, load_fine_tuned
 from physmlff.systems import Systems, evaluate, fill, from_list, make_batch
 from physmlff.topology import find_bonds
+from physmlff.trimers import Trimers, load_trimers, trimer_errors
 from physmlff.units import KCAL, KJ
 
 ELEMENTS = [1, 6, 7, 8]
@@ -50,7 +54,16 @@ def load_spice(path, rest_path, left_out, induction, volumes, largest_force, dev
             raise ValueError(f"{rest_path} was made with other explicit terms")
         energy, forces, edges = f["energy"][()], f["forces"][()], f["edges"][()]
     with h5py.File(path) as f:
-        fields = ("numbers", "atom_start", "bonds", "bond_start", "entry", "position_start", "positions", "molecule")
+        fields = (
+            "numbers",
+            "atom_start",
+            "bonds",
+            "bond_start",
+            "entry",
+            "position_start",
+            "positions",
+            "molecule",
+        )
         raw = {k: f[k][()] for k in fields}
         strongest = np.maximum.reduceat(np.linalg.norm(f["forces"][()], axis=1), raw["position_start"][:-1])
         keys = [k.split(",") for k in f["keys"].asstr()[()]]
@@ -92,7 +105,9 @@ class Trainer:
         self.n_atoms, self.n_edges, self.device = n_atoms, n_edges, device
         self.cutoff = float(model.r_max)
         self.element_index = torch.full((119,), -1, device=device)
-        self.element_index[model.atomic_numbers.long()] = torch.arange(len(model.atomic_numbers), device=device)
+        self.element_index[model.atomic_numbers.long()] = torch.arange(
+            len(model.atomic_numbers), device=device
+        )
 
     def batch(self, parts):
         return make_batch(parts, self.element_index, self.cutoff, self.n_atoms, self.n_edges)
@@ -119,7 +134,9 @@ class Trainer:
             atom = d.new_zeros(len(b.size)).index_add(0, b.owner, d.square().mean(1) * use)
             system = torch.zeros(len(b.several), device=d.device, dtype=torch.long)
             system[b.molecule] = b.owner
-            fine = torch.zeros(len(b.several), device=d.device).index_reduce(0, b.molecule, b.force_counts, "amax")
+            fine = torch.zeros(len(b.several), device=d.device).index_reduce(
+                0, b.molecule, b.force_counts, "amax"
+            )
             fine = fine * b.several
             molecules = d.new_zeros(len(b.size)).index_add(0, system, fine)
             whole = d.new_zeros(len(b.size)).index_add(0, system, net.square().mean(1) * fine)
@@ -240,6 +257,15 @@ def main():
     parser.add_argument("--ccsd-t", default="data/des370k_chno.npz")
     parser.add_argument("--ccsd-t-count", type=int, default=12000, help="number of training dimers")
     parser.add_argument("--ccsd-t-weight", type=float, default=1000.0, help="per eV^2")
+    parser.add_argument("--trimers", help="folder with three-molecule energies and forces")
+    parser.add_argument(
+        "--trimer-weights",
+        type=float,
+        nargs=3,
+        default=[1e4, 1e3, 1e4],
+        metavar=("E", "F", "M"),
+        help="energy (per eV^2), atomic forces and forces on whole molecules (per eV^2/A^2)",
+    )
     parser.add_argument("--no-clusters", action="store_true", help="do not train on our clusters")
     parser.add_argument("--one-head", action="store_true", help="the same output layers for all sets")
     parser.add_argument("--leave-out", nargs="*", default=[], help="molecules not trained on")
@@ -315,6 +341,13 @@ def main():
     checked = dimer_systems(checked, trainer.cutoff, device)
     print({k: len(v) for k, v in clusters.items()}, "clusters;", len(learned), "CCSD(T) dimers", flush=True)
 
+    trimers = trimers_checked = None
+    if args.trimers:
+        rows = load_trimers(args.trimers, args.leave_out)
+        trimers, trimers_checked = (Trimers(v, long_range, trainer.cutoff, device) for v in rows)
+        print(len(trimers), "training and", len(trimers_checked), "validation trimers;", end=" ")
+        print("start:", json.dumps(trimer_errors(trainer, model, trimers_checked)), flush=True)
+
     def cluster_offset(m):
         p = trainer.predict(m, clusters["train"], np.arange(len(clusters["train"])))
         return fit_offset(p[0], p[1], p[4])
@@ -337,6 +370,11 @@ def main():
             if step % n == 0:
                 small_parts.clusters = random.permutation(n)
             parts.append((clusters["train"], small_parts.clusters[[step % n]]))
+        if trimers is not None:
+            if step % len(trimers) == 0:
+                small_parts.trimers = random.permutation(len(trimers))
+            small_parts.trimer = small_parts.trimers[[step % len(trimers)]]
+            parts.append((trimers.systems, trimers.index(small_parts.trimer)))
         pick = random.integers(0, len(learned), args.dimers_per_step)
         parts.append((dimers[0], (3 * pick[:, None] + np.arange(3)).ravel()))
         return parts, pick
@@ -378,6 +416,11 @@ def main():
         pick = torch.as_tensor(pick, device=device)
         miss = dimers[2][pick] * (interaction(energy[-3 * len(pick) :]) - dimers[1][pick])
         loss = loss + args.ccsd_t_weight * miss.square().mean().float()
+        if trimers is not None:
+            mine = batch.source == len(parts) - 1  # the set before the dimers, which are the last one
+            errors = trimers.errors(small_parts.trimer, energy[mine], force[mine[batch.owner]])
+            for weight, error in zip(args.trimer_weights, errors, strict=True):
+                loss = loss + weight * error.square().mean().float()
         optimizer.zero_grad()
         loss.backward()
         torch.nn.utils.clip_grad_norm_(parameters, 10.0)
@@ -408,8 +451,17 @@ def main():
             e, f, m = (r[k] or 0 for k in ("energy_mev_atom", "force_mev_a", "molecule_force_mev_a"))
             return 1e-6 * (1000 * e**2 + 10 * f**2 + 100 * m**2)
 
-        value = float(np.mean([loss_of(r) for r in values["spice"].values()])) + args.ccsd_t_weight * pair_error
+        value = (
+            float(np.mean([loss_of(r) for r in values["spice"].values()])) + args.ccsd_t_weight * pair_error
+        )
         value += 0 if args.no_clusters else loss_of(values["clusters"])
+        if trimers is not None:
+            values["trimers_kcal"] = trimer_errors(trainer, average, trimers_checked)
+            keys = ("energy", "force", "molecule_force")
+            value += sum(
+                w * (values["trimers_kcal"][k] * KCAL) ** 2
+                for w, k in zip(args.trimer_weights, keys, strict=True)
+            )
         if not np.isfinite(value):
             raise RuntimeError("the training diverged")
         values["valid"] = round(value, 5)
@@ -419,7 +471,9 @@ def main():
             best = value
             save(values)
     result = {"args": vars(args) | {"out": str(args.out)}, "history": history, "after": {}}
-    average.load_state_dict(torch.load(args.out / "short_range.pt", map_location=device, weights_only=True)["state"])
+    average.load_state_dict(
+        torch.load(args.out / "short_range.pt", map_location=device, weights_only=True)["state"]
+    )
     result["spice"] = check_spice(trainer, average, spice, checks, spice_offset(average))
     # The errors on clusters with the same function as for the earlier models.
     # It uses the main head, whose energy offsets for the clusters are fitted here.
