@@ -396,12 +396,12 @@ def main():
     queue, start, seen, best, history = random.permutation(order), 0, 0, np.inf, []
     begin = time.time()
 
-    def save(values):
+    def save(values, name="short_range.pt"):
         final = offsets[0] if args.no_clusters or two_heads else offsets[1]
         saved = {"state": average.state_dict(), "atomic": atomic}
         saved |= {"offsets": dict(zip(ELEMENTS, final.tolist(), strict=True))}
         saved |= {"induction": args.induction, "volumes": args.volumes, "step": values["step"]}
-        torch.save(saved, args.out / "short_range.pt")
+        torch.save(saved, args.out / name)
 
     for step in range(1, total + 1):
         parts, pick = small_parts(step - 1)
@@ -475,6 +475,7 @@ def main():
         if value < best:
             best = value
             save(values)
+        save(values, "last.pt")  # the best value can be decided by a few trimers
     result = {"args": vars(args) | {"out": str(args.out)}, "history": history, "after": {}}
     average.load_state_dict(
         torch.load(args.out / "short_range.pt", map_location=device, weights_only=True)["state"]
