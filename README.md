@@ -11,11 +11,13 @@ part of it is fitted to quantum-chemical data that isolates that part.
   2.4 to 0.7 D inside external charges once neighbours polarize each other. The induction energy of separated
   pairs averages 1.08 of SAPT(DFT); pairs in contact are not described yet ([docs/CHARGES.md](docs/CHARGES.md)).
 - **Short-range network:** one for all molecules, trained on SPICE 2, on clusters and groups of three corrected to MP2,
-  and on CCSD(T) pairs. Contact pairs from liquids that were never trained on bind with 0.97 to 1.07 of CCSD(T)
-  ([docs/SHORT_RANGE.md](docs/SHORT_RANGE.md)).
+  and on CCSD(T) pairs. Contact pairs from liquids bind with 0.97 to 1.07 of CCSD(T); the network was not trained on
+  them directly, but some were used to correct its labels ([docs/SHORT_RANGE.md](docs/SHORT_RANGE.md)).
 - **Liquids:** density within 1 % and heat of vaporization within 4 % of experiment for benzene, methanol and butyl
   acetate, without any experimental value in the fitting. These are single runs, averaged over 15 ps, and only three
   liquids; molecules that are in no training set have not been simulated yet.
+
+Problems found so far, several of them in the labels of the newest network: [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md).
 
 ## Why
 
@@ -56,7 +58,7 @@ The full design, with its known limits, is in [docs/DESIGN.md](docs/DESIGN.md).
 | `src/physmlff/topology.py` | bonds and molecules from geometry |
 | `scripts/` | import of reference data, training of every part, molecular dynamics, checks, GPU job queue |
 | `tests/` | neutrality, limits, reference values, forces against finite differences |
-| `docs/` | [design](docs/DESIGN.md), [data](docs/DATA.md), [dispersion results](docs/DISPERSION.md), [charge results](docs/CHARGES.md), [short-range results](docs/SHORT_RANGE.md), [pilot study](docs/PILOT.md), [roadmap](docs/ROADMAP.md), [decisions](docs/DECISIONS.md) |
+| `docs/` | [design](docs/DESIGN.md), [data](docs/DATA.md), [dispersion results](docs/DISPERSION.md), [charge results](docs/CHARGES.md), [short-range results](docs/SHORT_RANGE.md), [pilot study](docs/PILOT.md), [roadmap](docs/ROADMAP.md), [decisions](docs/DECISIONS.md), [known issues](docs/KNOWN_ISSUES.md) |
 
 ## Getting started
 

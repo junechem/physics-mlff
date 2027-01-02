@@ -222,8 +222,12 @@ labels corrected to CCSD(T) (decision 42) and more trimers. **E** continues from
 - cluster labels in which all pairs are corrected to CCSD(T) and all groups of three to MP2 (decisions 40 and 46),
 - 941 training trimers, and 28 pairs with our own CCSD(T) energies and forces (`--pairs`, decisions 43 to 45).
 
-Pairs taken from liquid snapshots (DES370K), never used in training, against CCSD(T)/CBS. Binding: energy of the contact
-pairs relative to CCSD(T). The last two molecules are in no training set.
+Pairs taken from liquid snapshots (DES370K) against CCSD(T)/CBS. Binding: energy of the contact pairs relative to
+CCSD(T). No network was trained on these pairs directly. They are not fully independent, however: the network that corrects
+the pairs in the cluster labels was fitted to some of them (102 of the 210 benzene pairs, up to 10 % for the other liquids).
+Toluene is not from a liquid: its pairs are one distance scan of one stacked arrangement, and 24 of its 25 were in that fit.
+Without the pairs of the fit, the errors of D and E are 0.129 and 0.064 kcal/mol for benzene (40 pairs) and 0.154 and 0.103
+for methanol (60 pairs).
 
 | | Pairs | Binding, D | Binding, E | Error D, kcal/mol | Error E, kcal/mol |
 |---|---|---|---|---|---|
@@ -250,4 +254,7 @@ experimental value is used in the fitting.
 - Three liquids are a small test, and clusters of benzene and butyl acetate are in the training data. Liquids of
   molecules that are in no training set have not been simulated.
 - The forces inside single molecules got worse, 83 against 72 meV/A on SPICE, because fewer SPICE atoms fit in a step.
-- Toluene, not trained on, got worse; it has only 20 pairs here.
+- Toluene got worse, but this is one stacked arrangement at 20 distances and says little about the liquid.
+- The 28 own pairs are memorized: 0.006 kcal/mol error on them, 0.119 on 13 pairs calculated later (D: 0.141, wB97M-V
+  itself: 0.118). More pairs with a smaller weight are needed.
+- E also learned from 2,783 published CCSD(T) distance scans of pairs of our own molecules, which D did not.
