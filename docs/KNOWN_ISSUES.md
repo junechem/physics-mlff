@@ -1,18 +1,19 @@
 # Known issues
 
 State of 2027-01-02. Network E is the newest one in [SHORT_RANGE.md](SHORT_RANGE.md). The numbers of decisions refer to
-[DECISIONS.md](DECISIONS.md). No new network is trained before issues 1 to 8 have a solution.
+[DECISIONS.md](DECISIONS.md). No new network is trained before issues 1 to 8 and 12 have a solution.
 
 ## Labels
 
 | # | Issue | Evidence | State |
 |---|---|---|---|
-| 1 | The step CCSD(T) minus MP2 was done in aug-cc-pVDZ for hydrogen-bonded pairs as well, which binds them too weakly. 14 finished pairs of methanol, acetic acid, N-methylformamide and 2-propanol are affected; most of them were used for E | strongly bound methanol pair: 0.076 kcal/mol in double zeta, 0.010 in triple zeta, 0.011 published. Published benchmark (S22): mean error of double zeta 0.18 kcal/mol for hydrogen bonds, 0.05 for dispersion | all methanol pairs and the hydrogen-bonded acetic acid pairs are calculated in triple zeta; the program is checked (energy, and forces against numerical ones) |
+| 1 | The step CCSD(T) minus MP2 was done in aug-cc-pVDZ for hydrogen-bonded pairs as well, which binds them too weakly. 14 finished pairs of methanol, acetic acid, N-methylformamide and 2-propanol are affected; most of them were used for E | strongly bound methanol pair: 0.076 kcal/mol in double zeta, 0.010 in triple zeta, 0.011 published. Published benchmark (S22): mean error of double zeta 0.18 kcal/mol for hydrogen bonds, 0.05 for dispersion. A second methanol pair: 0.173 in double zeta, 0.060 in triple zeta | all methanol pairs and the hydrogen-bonded acetic acid pairs are calculated in triple zeta; the program is checked (energy, and forces against numerical ones) |
 | 2 | 36 hydrogen-bonded pairs of N-methylformamide, 2-propanol and 2-butanol do not fit on an 8 GB card in triple zeta | memory estimate 8 to 28 GB | on hold, no solution yet |
 | 3 | The pair correction of the cluster labels (46) was applied to molecules for which it had no data: butyl acetate, cumene, cyclohexanol and 1-butanol, 142 of the 263 clusters | count | open |
 | 4 | The pair correction carries over poorly to molecules it has not seen | table below | open; it has learned from 14 molecules only, and most of its published pairs contain benzene |
 | 5 | The correction for groups of three (40) has the same gap: two trimers each of butyl acetate and cyclohexanol, none of cumene and 1-butanol | count | open. Its basis set is sufficient: 0.012 kcal/mol from the basis set limit on 12 trimers |
 | 6 | The pairs calculated with CCSD(T) and the clusters are mostly of different molecules | count | open |
+| 12 | The published CCSD(T) energies (DES370K) have issue 1 as well. Their step CCSD(T) minus MP2 is in aug-cc-pVTZ for small molecules, in a reduced triple zeta for medium ones, and in aug-cc-pVDZ for larger ones, among them 1-propanol, 2-propanol, 2-butanol, cyclopentanol, propionic acid and N-methylacetamide | hydrogen-bonded pairs with a double zeta step: 846 of the 12,000 training pairs of other molecules (all networks since decision 29), 166 of the distance scans and 8 of the 480 pairs behind the correction (E) | these pairs will be left out; enough hydrogen-bonded pairs with triple zeta remain |
 
 ## Tests
 
