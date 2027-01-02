@@ -10,14 +10,12 @@ part of it is fitted to quantum-chemical data that isolates that part.
 - **Charges and induction:** the error of the dipoles of liquid clusters drops from 1.2 to 0.6 D in vacuum and from
   2.4 to 0.7 D inside external charges once neighbours polarize each other. The induction energy of separated
   pairs averages 1.08 of SAPT(DFT); pairs in contact are not described yet ([docs/CHARGES.md](docs/CHARGES.md)).
-
-- **Short-range network:** a first version, one for all molecules. Separated pairs agree with CCSD(T) within
-  6 %. Hydrogen bonds are 4 to 9 % too strong, after CCSD(T) dimers of other molecules were added to the training
+- **Short-range network:** one for all molecules, trained on SPICE 2, on clusters and groups of three corrected to MP2,
+  and on CCSD(T) pairs. Contact pairs from liquids that were never trained on bind with 0.97 to 1.07 of CCSD(T)
   ([docs/SHORT_RANGE.md](docs/SHORT_RANGE.md)).
-
-Liquid simulations run, but **the first liquids are too dense and too strongly bound**: density +4 to +10 % and heat of
-vaporization +4 to +26 % for benzene, methanol and butyl acetate, from single runs of 10 ps. The
-short-range network behind them was not yet trained on the SPICE energies and forces, as the design requires.
+- **Liquids:** density within 1 % and heat of vaporization within 4 % of experiment for benzene, methanol and butyl
+  acetate, without any experimental value in the fitting. These are single runs, averaged over 15 ps, and only three
+  liquids; molecules that are in no training set have not been simulated yet.
 
 ## Why
 

@@ -213,3 +213,41 @@ last 10 ps. Rough numbers.
 - C has weaker pairs: for benzene contacts 0.77 of CCSD(T), against 0.85 in A and 0.82 in B. The labels contain part of
   this error: wB97M-V itself gives 0.91 for 12 benzene pairs in def2-TZVP, and 0.97 to 1.03 for the other molecules tested.
 - C reproduces its training trimers much better than others, so more trimers are needed.
+
+## Labels corrected to CCSD(T) for pairs and MP2 for groups of three
+
+Two networks followed, both trained directly on groups of three as well. **D** has the benzene pairs in its cluster
+labels corrected to CCSD(T) (decision 42) and more trimers. **E** continues from D with
+
+- cluster labels in which all pairs are corrected to CCSD(T) and all groups of three to MP2 (decisions 40 and 46),
+- 941 training trimers, and 28 pairs with our own CCSD(T) energies and forces (`--pairs`, decisions 43 to 45).
+
+Pairs taken from liquid snapshots (DES370K), never used in training, against CCSD(T)/CBS. Binding: energy of the contact
+pairs relative to CCSD(T). The last two molecules are in no training set.
+
+| | Pairs | Binding, D | Binding, E | Error D, kcal/mol | Error E, kcal/mol |
+|---|---|---|---|---|---|
+| Benzene | 120 | 0.93 | 0.98 | 0.109 | 0.062 |
+| n-Pentane | 88 | 0.93 | 0.97 | 0.097 | 0.055 |
+| Acetone | 129 | 0.96 | 0.97 | 0.123 | 0.106 |
+| Methyl acetate | 133 | 0.98 | 0.98 | 0.124 | 0.112 |
+| Methanol | 82 | 1.03 | 1.01 | 0.146 | 0.099 |
+| 2-Propanol | 156 | 0.98 | 1.00 | 0.112 | 0.104 |
+| Methyl propanoate | 113 | 0.97 | 0.98 | 0.126 | 0.113 |
+| Toluene | 20 | 1.04 | 1.07 | 0.162 | 0.226 |
+
+Liquids with three-body dispersion in MD, one run each, averages over 15 ps. Density in g/mL, Hvap in kJ/mol. No
+experimental value is used in the fitting.
+
+| | Experiment | D | E |
+|---|---|---|---|
+| Benzene, density / Hvap | 0.874 / 33.9 | 0.841 / 30.3 | 0.874 / 33.0 |
+| Methanol | 0.787 / 37.6 | 0.757 / 39.5 | 0.782 / 39.0 |
+| Butyl acetate | 0.876 / 43.9 | 0.862 / 43.1 | 0.878 / 45.4 |
+
+- **All three densities are within 1 % of experiment and the heats of vaporization within 4 %.** The runs are short:
+  expect about 0.01 g/mL and 1 kJ/mol of noise, 2 kJ/mol for butyl acetate, whose gas energy was still drifting.
+- Three liquids are a small test, and clusters of benzene and butyl acetate are in the training data. Liquids of
+  molecules that are in no training set have not been simulated.
+- The forces inside single molecules got worse, 83 against 72 meV/A on SPICE, because fewer SPICE atoms fit in a step.
+- Toluene, not trained on, got worse; it has only 20 pairs here.
