@@ -243,10 +243,10 @@ experimental value is used in the fitting.
 |---|---|---|---|
 | Benzene, density / Hvap | 0.874 / 33.9 | 0.841 / 30.3 | 0.874 / 33.0 |
 | Methanol | 0.787 / 37.6 | 0.757 / 39.5 | 0.782 / 39.0 |
-| Butyl acetate | 0.876 / 43.9 | 0.862 / 43.1 | 0.878 / 45.4 |
+| Butyl acetate | 0.876 / 43.9 | 0.862 / 43.1 | 0.878 / 44.6 |
 
 - **All three densities are within 1 % of experiment and the heats of vaporization within 4 %.** The runs are short:
-  expect about 0.01 g/mL and 1 kJ/mol of noise, 2 kJ/mol for butyl acetate, whose gas energy was still drifting.
+  expect about 0.01 g/mL and 1 kJ/mol of noise. Butyl acetate in E uses two gas runs, which give 45.4 and 43.9 kJ/mol.
 - Three liquids are a small test, and clusters of benzene and butyl acetate are in the training data. Liquids of
   molecules that are in no training set have not been simulated.
 - The forces inside single molecules got worse, 83 against 72 meV/A on SPICE, because fewer SPICE atoms fit in a step.
