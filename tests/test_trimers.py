@@ -55,3 +55,27 @@ def test_signs_and_order():
     assert whole.abs().max() < 1e-5 and len(whole) == 6
     # The targets are not zero, so the zeros above mean something.
     assert data.energy.min() > 1e-3 and max(f.abs().max() for f in data.forces) > 1e-3
+
+
+def test_pairs():
+    """With two molecules per group the same class gives E(AB) - E(A) - E(B) and its forces."""
+    rows = []
+    for names, shift in ((["H2O", "CH3OH"], 0.4), (["CH4", "H2O"], 1.0), (["H2O", "H2O"], 0.1)):
+        atoms = trimer([*names, "H2O"], shift)
+        atoms = atoms[atoms.arrays["molecule"] < 2]
+        x, m = torch.tensor(atoms.positions, requires_grad=True), atoms.arrays["molecule"]
+        between = torch.exp(-torch.cdist(x[m == 0], x[m == 1])).sum() * 2
+        atoms.info["REF_pair_energy"] = between.item()
+        atoms.arrays["REF_pair_forces"] = -torch.autograd.grad(between, x)[0].numpy()
+        rows.append(atoms)
+    data, pick = Trimers(rows, None, 4.5, "cpu", count=2), np.array([2, 0])
+    batch = make_batch([(data.systems, data.index(pick))], torch.arange(119), 4.5, 200, 4000)
+    x = batch.positions[: batch.n].double().requires_grad_()
+    energy = torch.stack(
+        [torch.exp(-torch.cdist(y, y, compute_mode="donot_use_mm_for_euclid_dist") - 1e-9).sum()
+         for y in (x[batch.owner == k] for k in range(6))]
+    )
+    force = -torch.autograd.grad(energy.sum(), x)[0]
+    miss, atom, whole = data.errors(pick, energy.detach(), force)
+    assert miss.abs().max() < 1e-5 and atom.abs().max() < 1e-5
+    assert whole.abs().max() < 1e-5 and len(whole) == 4 and len(atom) == len(rows[2]) + len(rows[0])

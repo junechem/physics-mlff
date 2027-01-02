@@ -10,6 +10,8 @@ CCSD(T), is the one for simulations. --one-head trains without this separation, 
 --trimers adds three-molecule energies and forces (physmlff.trimers): one trimer per step, seven systems. Cluster
 energies alone do not tell the network which part of an error belongs to pairs and which to groups of three.
 
+--pairs adds CCSD(T) energies and forces of pairs (REF_pair_energy, REF_pair_forces), a few pairs per step.
+
 Molecules named with --leave-out are in no training set; 5 % of the SPICE molecules are kept for validation.
 --check only gives the errors of existing models on those SPICE molecules.
 """
@@ -278,6 +280,11 @@ def main():
         metavar=("E", "F", "M"),
         help="energy (per eV^2), atomic forces and forces on whole molecules (per eV^2/A^2)",
     )
+    parser.add_argument("--pairs", help="folder with CCSD(T) energies and forces of pairs")
+    parser.add_argument("--pairs-per-step", type=int, default=2)
+    parser.add_argument(
+        "--pair-weights", type=float, nargs=3, default=[1e3, 1e3, 1e4], metavar=("E", "F", "M"), help="as above"
+    )
     parser.add_argument("--no-clusters", action="store_true", help="do not train on our clusters")
     parser.add_argument("--one-head", action="store_true", help="the same output layers for all sets")
     parser.add_argument("--leave-out", nargs="*", default=[], help="molecules not trained on")
@@ -366,6 +373,13 @@ def main():
         print(len(trimers), "training and", len(trimers_checked), "validation trimers;", end=" ")
         print("start:", json.dumps(trimer_errors(trainer, model, trimers_checked)), flush=True)
 
+    pairs = pairs_checked = None
+    if args.pairs:
+        rows = load_trimers(args.pairs, args.leave_out, together=True)
+        pairs, pairs_checked = (Trimers(v, long_range, trainer.cutoff, device, count=2) for v in rows)
+        print(len(pairs), "training and", len(pairs_checked), "validation pairs with forces;", end=" ")
+        print("start:", json.dumps(trimer_errors(trainer, model, pairs_checked)), flush=True)
+
     def cluster_offset(m):
         p = trainer.predict(m, clusters["train"], np.arange(len(clusters["train"])))
         return fit_offset(p[0], p[1], p[4])
@@ -397,6 +411,9 @@ def main():
                 small_parts.trimers = random.permutation(len(trimers))
             small_parts.trimer = small_parts.trimers[[step % len(trimers)]]
             parts.append((trimers.systems, trimers.index(small_parts.trimer)))
+        if pairs is not None:
+            small_parts.pair = random.permutation(len(pairs))[: args.pairs_per_step]
+            parts.append((pairs.systems, pairs.index(small_parts.pair)))
         pick = random.integers(0, others, args.dimers_per_step)
         if args.own_pairs:
             pick = np.r_[pick, random.integers(others, len(learned), args.own_pairs)]
@@ -422,6 +439,12 @@ def main():
         saved |= {"induction": args.induction, "volumes": args.volumes, "step": values["step"]}
         torch.save(saved, args.out / name)
 
+    def group_loss(data, chosen, weights):
+        """Loss of the trimers or pairs in the current step."""
+        mine = batch.source == 1 + next(k for k, (d, _) in enumerate(parts) if d is data.systems)
+        errors = data.errors(chosen, energy[mine], force[mine[batch.owner]])
+        return sum(w * e.square().mean().float() for w, e in zip(weights, errors, strict=True))
+
     for step in range(1, total + 1):
         parts, pick = small_parts(step - 1)
         left_atoms = args.atoms - 2 - sum(d.atoms[i].sum() for d, i in parts)
@@ -441,10 +464,9 @@ def main():
         miss = dimers[2][pick] * (interaction(energy[-3 * len(pick) :]) - dimers[1][pick])
         loss = loss + args.ccsd_t_weight * miss.square().mean().float()
         if trimers is not None:
-            mine = batch.source == len(parts) - 1  # the set before the dimers, which are the last one
-            errors = trimers.errors(small_parts.trimer, energy[mine], force[mine[batch.owner]])
-            for weight, error in zip(args.trimer_weights, errors, strict=True):
-                loss = loss + weight * error.square().mean().float()
+            loss = loss + group_loss(trimers, small_parts.trimer, args.trimer_weights)
+        if pairs is not None:
+            loss = loss + group_loss(pairs, small_parts.pair, args.pair_weights)
         optimizer.zero_grad()
         loss.backward()
         torch.nn.utils.clip_grad_norm_(parameters, 10.0)
@@ -479,13 +501,16 @@ def main():
             float(np.mean([loss_of(r) for r in values["spice"].values()])) + args.ccsd_t_weight * pair_error
         )
         value += 0 if args.no_clusters else loss_of(values["clusters"])
-        if trimers is not None:
-            values["trimers_kcal"] = trimer_errors(trainer, average, trimers_checked)
-            keys = ("energy", "force", "molecule_force")
-            value += sum(
-                w * (values["trimers_kcal"][k] * KCAL) ** 2
-                for w, k in zip(args.trimer_weights, keys, strict=True)
-            )
+        for label, data, weights in (
+            ("trimers_kcal", trimers_checked, args.trimer_weights),
+            ("pairs_kcal", pairs_checked, args.pair_weights),
+        ):
+            if data is not None:
+                values[label] = trimer_errors(trainer, average, data)
+                keys = ("energy", "force", "molecule_force")
+                value += sum(
+                    w * (values[label][k] * KCAL) ** 2 for w, k in zip(weights, keys, strict=True)
+                )
         if not np.isfinite(value):
             raise RuntimeError("the training diverged")
         values["valid"] = round(value, 5)
